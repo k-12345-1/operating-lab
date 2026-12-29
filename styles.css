@@ -36,7 +36,7 @@ details{border-top:1px solid var(--line)}summary{cursor:pointer;min-height:50px;
 .q>button{grid-template-columns:118px minmax(0,1fr) auto 20px!important}.q .bn{font-size:27px;font-weight:600;letter-spacing:-.035em;color:var(--blue);line-height:1}.q.dn .bn{color:var(--mut)}.pop{animation:pp .5s cubic-bezier(.3,1.7,.5,1)}@keyframes pp{0%{transform:scale(.7)}}
 .goal{font-size:clamp(34px,4.4vw,56px);font-weight:600;letter-spacing:-.04em;line-height:1}.noai [data-ai]{display:none!important}
 .ps button svg{height:54px;align-self:start;margin-bottom:6px}
-.stp{grid-template-columns:repeat(5,minmax(0,1fr))!important}
+.stp{grid-template-columns:repeat(7,minmax(0,1fr))!important}
 @media(max-width:1080px){.stage{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:560px){.q>button{grid-template-columns:minmax(0,1fr) 20px!important}.q>button .bn{grid-column:1/-1}.q>button .tag{grid-row:3!important}.stp{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
 .ft{font-size:14px;color:var(--mut);margin-top:40px}

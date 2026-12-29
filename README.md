@@ -6,23 +6,25 @@ A working operating tool for a membership club that sells at cost. An independen
 
 ## What it does
 
-Aonic sells at cost, so three things have to go right. The tool has one page for each, plus a home page and a proof page.
+Aonic sells at cost, so three things have to go right: choose the next product, keep promises to members, and make each member pay off. The home page answers all three and links to the desk behind each one. Each page ends with a link to the next question, and a short walkthrough visits every page.
 
-| Page | The question it answers | What you can do |
-| --- | --- | --- |
-| Today | What needs a person now? | Fix what is off track, make three decisions, and follow the work |
-| 1. Choose | What should we make next? | Check any product, record demand, find suppliers, compare quotes, and approve a first order |
-| 2. Deliver | Will members get what they ordered? | See stock day by day, late orders, and what customers say |
-| 3. Grow | Does the fee cover the cost? | See what must be true to break even, test a change, and plan ahead |
-| Proof | Can you trust it? | Check sources, take the time test, and see how it fits beside other systems |
+One set of records feeds every desk, so a change in one place shows up in the others.
 
-All pages share one set of records, so a change in one place shows up in the others.
+| Desk | What you can do |
+| --- | --- |
+| Home | See the three answers, what is off track, what needs a decision, and what work is in progress |
+| Sourcing | Check any product, record demand, compare quotes, and approve a first order |
+| Operations | See stock day by day, late orders, supplier timing, open work, and customer themes |
+| Growth | Plan a test, see how members might react, and check capacity |
+| Finance | See what must be true for a member to break even, and a cash plan that counts stock |
+| Agents | Run the sourcing agent, or read the rule checks |
+| Evidence | Check sources, take the time test, and see how it fits beside other systems |
 
 An approved decision becomes a project with steps, an owner, a deadline, and a number to prove it worked. It closes only with a measured result or a written lesson.
 
 ## The sourcing agent
 
-Find it under 1. Choose, in the Suppliers step. It runs only when the page is open inside Claude. `agent.js` holds the whole workflow.
+It runs only when the page is open inside Claude. `agent.js` holds the whole workflow.
 
 1. Claude searches for makers and copies the words behind every number.
 2. Rules remove directories, duplicates, and any number its quote does not support.
@@ -62,7 +64,7 @@ Dates can be `2026-12-18` or `12/18/2026`. Leave out customer names and addresse
 | `recorded.js` | Saved real runs, unedited |
 | `ideas.js` | The product library, categories, and matching |
 | `store.js` | Shared records, saving, and values worked out from them |
-| `ui.js`, `app.js` | Helpers and the pages |
+| `ui.js`, `app.js` | Helpers and the desks |
 
 ```
 node --test tests/core.test.js tests/ideas.test.js tests/agent.test.js
