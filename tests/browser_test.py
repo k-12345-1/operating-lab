@@ -35,7 +35,13 @@ with sync_playwright() as p:
     ok("nothing claims to come from Katie working at Aonic", not re.search(r"I work (with|at) Aonic", text))
 
     g = page(1440)
-    ok("coffee alone loses", "Costco wins" in g.inner_text("#vd"), g.inner_text("#vd")); g.click(act("pack", "col")); g.wait_for_timeout(700); ok("coffee with collagen wins", g.inner_text("#vd").startswith("Yes"), g.inner_text("#vd"))
+    ok("box game is gone", "beat Costco?" not in g.inner_text("#v-home") and not g.locator("#crate").count())
+    check = lambda t: (g.fill("#iq", t), g.click("#iform button"), g.wait_for_timeout(200), g.inner_text("#idea"))[3]
+    r = check("dog treats"); ok("priced product gives a limit", "or less" in r and "$12.49" not in r and "Kirkland soft dog biscuits" in r, r)
+    r = check("maple syrup"); ok("unpriced product stays blank", "What does Costco charge?" in r and "Groceries" in r, r); g.fill("#id-cp", "16"); g.press("#id-cp", "Tab"); g.fill("#id-cu", "1"); g.press("#id-cu", "Tab"); g.wait_for_timeout(200); ok("adding a price gives the answer", "deliver it for $9.36 or less" in g.inner_text("#idea"), g.inner_text("#idea"))
+    r = check("running shoes"); ok("out of scope is refused", "outside Aonic" in r, r); r = check("zorbix"); g.select_option("#icat", "home"); g.click(act("ideacat")); ok("unknown product takes a category", "Household essentials" in g.inner_text("#idea")); r = check("<img src=x onerror=window.bad=1>"); ok("typed text cannot run code", g.evaluate("window.bad") is None and not g.locator("#idea img").count())
+    check("shampoo"); g.click(act("addidea")); g.wait_for_timeout(400); ok("product goes to sourcing", "Shampoo" in g.inner_text("#pcard") and g.evaluate("Store.list('products').length") == 6); [g.click(act("step", n)) for n in range(6)]; go(g, "agents"); g.select_option("#agp", label="Shampoo"); ok("agents cover any product", "shampoo" in g.inner_text("#verdict").lower()); go(g, "home"); g.click(act("cat", "pet")); ok("categories filter", g.locator("#chips button").count() == 4, g.locator("#chips button").count())
+    pad = g.evaluate("getComputedStyle(document.querySelector('#v-home select')).paddingRight"); ok("dropdown arrow has room", pad == "46px", pad); g.evaluate("UI.cat='all';ACT.resetyes()")
     first = g.inner_text("#q-col"); go(g, "sourcing"); g.click(act("product", "col")); g.click(act("step", 2)); g.click(act("choose", "q1")); g.wait_for_timeout(300)
     go(g, "home"); ok("a chosen quote changes the home decision", g.inner_text("#q-col") != first and "example quote" in g.inner_text("#q-col"), g.inner_text("#q-col"))
     go(g, "agents"); g.select_option("#agp", "col"); ok("agents read the same quote", "Example supplier A" in g.inner_text("#v-agents"))
