@@ -30,7 +30,8 @@ function field(label, path, kind = "text", more = {}) {
   return more.hide ? el : `<label for="${id}">${esc(label)}${el}</label>`;
 }
 const toast = (t) => { const x = $("toast"); x.textContent = t; x.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (x.hidden = true), 3200); };
-function download(name, text, type = "text/plain") { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
+let saver = null, shared = null;
+async function download(name, text, type = "text/plain") { if (saver) { try { await saver.save({ filename: name, data: text }); } catch (x) { toast("The download was not saved."); } return; } const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
 const csv = (rows) => rows.map((r) => r.map((c) => { let t = String(c ?? ""); if (/^[=+\-@]/.test(t) && !Number.isFinite(Number(t))) t = "'" + t; return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; }).join(",")).join("\n");
 async function copyText(t) { try { await navigator.clipboard.writeText(t); toast("Copied."); } catch (x) { toast("Copying is blocked here. Select the text instead."); } }
 
@@ -47,6 +48,8 @@ const drawing = (k) => (Object.hasOwn(ART, k) ? ART[k] : ART.other);
 let AI = null, aiWeb = false;
 const STYLE = " Write in plain, warm, professional English at an eighth-grade level. Never use em dashes or semicolons. No markdown symbols. Do not invent facts or numbers.";
 const BY_RULES = "Built-in rules, no AI.", BY_AI = "Written by Claude. Check it before you use it.";
-async function connectAI() { try { if (window.claude?.use) { AI = await window.claude.use("sample"); if (AI) aiWeb = !!(await AI.limits()).webSearch; } } catch (x) { AI = null; } document.body.classList.toggle("noai", !AI); $("ais").textContent = AI ? "Claude is connected" : "Built-in rules, no AI"; $("ais").classList.toggle("on", !!AI); }
+async function connectAI() { try { if (window.claude?.use) { AI = await window.claude.use("sample"); if (AI) aiWeb = !!(await AI.limits()).webSearch; saver = await window.claude.use("downloads").catch(() => null); shared = await window.claude.use("db").catch(() => null); } } catch (x) { AI = null; } document.body.classList.toggle("noai", !AI); $("ais").textContent = AI ? "Claude is connected" : "Built-in rules, no AI"; $("ais").classList.toggle("on", !!AI); }
 async function askJSON(prompt, web) { if (!AI || (web && !aiWeb)) return null; try { return await AI.json(prompt + STYLE + " Return only JSON.", { modelTier: "default", cache: false, ...(web ? { webSearch: true } : {}) }); } catch (x) { return null; } }
+/* Same call, but errors reach the caller so the agent can record them. */
+const askOrFail = (prompt, web) => { if (!AI) throw { plain: "Claude is not connected on this page." }; if (web && !aiWeb) throw { plain: "Web search is not available here." }; return AI.json(prompt + STYLE + " Return only JSON.", { modelTier: "default", cache: false, ...(web ? { webSearch: true } : {}) }); };
 async function askText(prompt) { if (!AI) return null; try { return tidy((await AI(prompt + STYLE, { modelTier: "default", cache: false })).text); } catch (x) { return null; } }

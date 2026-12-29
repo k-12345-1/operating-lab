@@ -97,8 +97,10 @@
       if (/kg|kilo|lb|pound/i.test(prices[0][2] || "")) out.flags.push("The price is by weight, not per finished pack.");
       if (prices.length > 1) out.flags.push(`The email has ${prices.length} prices. Check which quantity each one is for.`);
     }
-    out.terms.moq = find(/(?:minimum|moq)[^\d$%]{0,40}([\d,]+)/i) || find(/([\d,]+)\s*(?:units?|packs?|bags?|bottles?|pieces?)\s*(?:minimum|moq)/i);
+    const PACK = "(?:units?|packs?|bags?|bottles?|pieces?|boxes|jars?|tubs?|kg)";
+    out.terms.moq = find(new RegExp("([\\d,]+)\\s*" + PACK + "\\s*(?:minimum|moq|or more)", "i")) || find(/(?:minimum|moq)[^\d$%.]{0,40}([\d,]+)(?![\d,]*\s*%)/i) || find(new RegExp("(?:start at|run of|order of|offer)[^\\d$%.]{0,20}([\\d,]+)\\s*" + PACK, "i"));
     out.terms.deposit = find(/(\d{1,3})\s*%\s*(?:deposit|up ?front|down|in advance)/i) || find(/deposit[^\d$]{0,15}(\d{1,3})\s*%/i);
+    const none = text.match(/no deposit/i), half = text.match(/half (?:is )?(?:due|up ?front|down)/i); if (!out.terms.deposit && none) out.terms.deposit = { value: 0, text: none[0] }; if (!out.terms.deposit && half) out.terms.deposit = { value: 50, text: half[0] };
     const lead = text.match(/(\d+)(?:\s*(?:to|-)\s*(\d+))?\s*weeks?/i);
     if (lead) { out.terms.lead = { value: Number(lead[2] || lead[1]), text: lead[0] }; if (lead[2]) out.flags.push("The lead time is a range. The longer end is used."); }
     const terms = text.match(/\b(ddp|delivered|fob|exw|ex works|cif)\b/i);
@@ -113,8 +115,17 @@
   }
 
   /* ---------- opportunity score ---------- */
+  /** Votes, reservations, and page tests. With none of these, demand is only an opinion and scores low. */
+  function demandEvidence(p, A) {
+    const d = p.want || {}, asked = num(d.asked) || 0, yes = Math.min(num(d.yes) || 0, asked), seen = num(d.seen) || 0, signed = Math.min(num(d.signed) || 0, seen), held = num(d.held) || 0;
+    const parts = []; if (asked) parts.push(`${yes} of ${asked} members said yes`); if (held) parts.push(`${held} reserved one`); if (seen) parts.push(`${signed} of ${seen} visitors signed up`);
+    const ok = asked >= 30 || held >= 30 || seen >= 200;
+    const share = asked >= 30 ? (yes / asked) * A.intent : null;
+    const level = held >= 30 ? 0.9 : asked >= 30 ? clamp(0.35 + yes / asked, 0, 0.85) : seen >= 200 ? clamp(0.3 + (signed / seen) * 5, 0, 0.8) : null;
+    return { ok, parts, share, level, text: parts.join(", ") || "Nobody has been asked yet." };
+  }
   const CRITERIA = [
-    ["savings", "Member savings a year", 12], ["headroom", "Room under the price rule", 14], ["demand", "Evidence of demand", 8], ["frequency", "How often it is bought", 8],
+    ["savings", "Expected yearly value to members", 14], ["headroom", "Room under the price rule", 12], ["demand", "Evidence of demand", 14], ["frequency", "How often it is bought", 8],
     ["suppliers", "Suppliers found", 8], ["costKnown", "Confidence in the cost", 14], ["simple", "Easy to make", 6], ["light", "Cheap to ship", 10],
     ["shelf", "Shelf life", 4], ["rules", "Light quality and safety rules", 6], ["moq", "Small first order", 5], ["cash", "Low cash at risk", 5]];
   function score(p, weights, A, extra) {
@@ -122,8 +133,9 @@
     const head = c.regular !== null && price !== null ? (c.regular - price) / c.regular : null;
     const target = price !== null && c.regular !== null ? Math.min(price, c.regular) : c.regular;
     const saved = c.club !== null && target !== null ? ((c.club - target) / p.units) * p.yearly : null;
+    const want = demandEvidence(p, A);
     const v = {
-      savings: saved === null ? null : clamp(saved / 120, 0, 1), headroom: head === null ? null : clamp((head + 0.1) / 0.4, 0, 1), demand: p.judge.demand, frequency: clamp(p.yearly / p.units / 12, 0, 1),
+      savings: saved === null ? null : clamp((saved * (known(p.attach) ? p.attach : 0.1)) / 20, 0, 1), headroom: head === null ? null : clamp((head + 0.1) / 0.4, 0, 1), demand: want.level ?? Math.min(p.judge.demand, 1) * 0.35, frequency: clamp(p.yearly / p.units / 12, 0, 1),
       suppliers: clamp((extra?.suppliers || 0) / 4, 0, 1), costKnown: { quote: 1, published: 0.6, estimate: 0.3, none: 0 }[p.costBasis] ?? 0, simple: p.judge.simple, light: clamp(1 - (p.weight - 1) / 5, 0, 1),
       shelf: clamp(p.shelfMonths / 24, 0, 1), rules: p.judge.rules, moq: extra?.moq ? clamp(1 - (extra.moq - 500) / 6000, 0, 1) : null, cash: extra?.moq && landed !== null ? clamp(1 - (extra.moq * landed) / 60000, 0, 1) : null };
     let got = 0, max = 0, blank = 0, all = 0;
@@ -200,16 +212,61 @@
     return { now, then, gain, joinDrop, renewAt, memberCost: (now.year.saves - then.year.saves) };
   }
 
+  /** The most Aonic can lose on each order and still break even on a first-year fee. */
+  const perOrderLimit = (fee, orders, A) => (orders > 0 ? (fee * (1 - A.refund) - A.cac - A.service) / orders : null);
+  /** For each lever alone, the value that brings a member to zero over two years. Null means no value in range does it. */
+  function needed(lines, orders, fee, A) {
+    const val = (o, n = orders, k = 1) => { const X = { ...A, ...o }; return twoYear(basket(lines.map((l) => ({ ...l, qty: l.qty * k })), X), n, fee, X).total; };
+    const solve = (f, now, end) => { const a = f(now), b = f(end); if (a >= 0) return now; if (b < 0) return null; let lo = now, hi = end; for (let i = 0; i < 50; i++) { const m = (lo + hi) / 2; f(m) < 0 ? (lo = m) : (hi = m); } return hi; };
+    return { now: val({}), rows: [
+      { k: "postage", name: "Postage per order", now: basket(lines, A).postage, need: (() => { const c = solve((x) => val({ postRates: A.postRates.map((r) => r * (1 - x)) }), 0, 1); return c === null ? null : basket(lines, A).postage * (1 - c); })() },
+      { k: "cac", name: "Cost to win a member", now: A.cac, need: solve((x) => val({ cac: x }), A.cac, 0) },
+      { k: "orders", name: "Orders a year", now: orders, need: solve((x) => val({}, x), orders, 0) },
+      { k: "renew", name: "Members who renew", now: A.renew, need: solve((x) => val({ renew: x }), A.renew, 1) },
+      { k: "fee", name: "First-year fee", now: fee, need: (() => { const g = -val({}) / (1 - A.refund); return g <= 0 ? fee : fee + g; })() }] };
+  }
+  /** Members react to a new shipping minimum in several ways at once. */
+  function reaction(lines, orders, fee, A, next, r) {
+    const now = basket(lines, A), B = { ...A, freeShip: next, renew: Math.min(1, A.renew * r.renew) }, box = basket(lines.map((l) => ({ ...l, qty: l.qty * r.basket })), B), a = twoYear(now, orders, fee, A), b = twoYear(box, orders * r.orders, fee, B);
+    return { today: a.total, then: b.total, per100: b.total * 100 * r.join - a.total * 100, saves: b.year.saves, savesNow: a.year.saves, renews: B.renew * r.join, box: box.subtotal, ships: box.ship };
+  }
+  const REACTIONS = { good: { basket: 1.35, orders: 0.95, renew: 1, join: 1 }, mixed: { basket: 1.1, orders: 0.85, renew: 0.93, join: 0.95 }, bad: { basket: 1, orders: 0.65, renew: 0.7, join: 0.85 } };
+  /** Month by month cash: membership money, stock payments, and product cost collected when items sell. */
+  function cashPlan(rows, items, pos, A, months) {
+    const out = [], t0 = toDay(A.today), mon = (iso) => Math.max(0, Math.floor((toDay(iso) - t0) / 30.4)), st = items.map((i) => ({ left: Math.max(0, i.free), monthly: i.monthly, cost: num(i.cost) || 0, lead: Math.max(1, Math.round((num(i.leadDays) || 30) / 30.4)), id: i.id, due: [] })); let cash = 0;
+    pos.forEach((p) => { const s = st.find((x) => x.id === p.item); if (!s || !["On order", "Planned"].includes(p.status) || toDay(p.eta) === null) return; s.due.push({ m: mon(p.eta), qty: p.qty, pay: p.qty * s.cost * (1 - (p.status === "Planned" ? 0 : A.deposit)) }); });
+    for (let m = 0; m < months; m++) {
+      let stock = 0, sold = 0;
+      st.forEach((s) => { s.due.filter((d) => d.m === m).forEach((d) => { s.left += d.qty; stock += d.pay; }); const n = Math.min(s.left, s.monthly); s.left -= n; sold += n * s.cost; const coming = sum(s.due.filter((d) => d.m > m).map((d) => d.qty)); if (s.left + coming < s.monthly * (s.lead + 1)) { const q = s.monthly * 2; stock += q * s.cost * A.deposit; s.due.push({ m: m + s.lead, qty: q, pay: q * s.cost * (1 - A.deposit) }); } });
+      const member = rows[m] ? rows[m].contribution : 0, net = member + sold - stock; cash += net; out.push({ month: m + 1, member, sold, stock, net, cash });
+    }
+    return { rows: out, low: Math.min(...out.map((r) => r.cash)), stock: sum(out.map((r) => r.stock)) };
+  }
+
   /* ---------- inventory ---------- */
   const cdf = (z) => { const t = 1 / (1 + 0.3275911 * Math.abs(z) / Math.SQRT2), e = 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp((-z * z) / 2); return z >= 0 ? (1 + e) / 2 : (1 - e) / 2; };
+  /** Walk through stock one day at a time, so a late delivery cannot hide an earlier stockout. */
+  function simulate(free, daily, incoming, days) {
+    let left = free, firstOut = free < 0 ? 0 : null, worst = free, short = 0; const path = [free];
+    for (let d = 1; d <= days; d++) { left += sum(incoming.filter((p) => p.inDays === d).map((p) => p.qty)) - daily; path.push(left); if (left < -1e-9) { short++; if (firstOut === null) firstOut = d; } worst = Math.min(worst, left); }
+    return { path, firstOut, worst, short, missed: Math.max(0, -worst) };
+  }
+  /** Weekly forecast error, as a share of the forecast. Null when there is no history. */
+  function forecastError(h) { const r = (h || []).filter((x) => known(x.f) && known(x.a) && x.f > 0); return r.length < 4 ? null : Math.sqrt(sum(r.map((x) => ((x.a - x.f) / x.f) ** 2)) / r.length); }
+  /** Sell the oldest lot first and see what is left when each one expires. */
+  function lotsAtRisk(lots, daily, today, usable) { let used = 0; return (lots || []).slice().sort((a, b) => toDay(a.expires) - toDay(b.expires)).map((l) => { const days = Math.max(0, (toDay(l.expires) - toDay(today)) * usable), room = l.hold ? 0 : Math.max(0, daily * days - used), sold = Math.min(l.qty, room); used += l.hold ? 0 : sold; return { ...l, lost: l.hold ? null : Math.round(l.qty - sold), days }; }); }
+  /** On-time record from finished supplier orders. */
+  function onTime(pos) { const m = {}; pos.filter((p) => p.supplier && toDay(p.promised) !== null && toDay(p.arrived) !== null).forEach((p) => { const r = (m[p.supplier] = m[p.supplier] || { n: 0, ok: 0, late: [] }), d = toDay(p.arrived) - toDay(p.promised); r.n++; if (d <= 0) r.ok++; r.late.push(d); }); return Object.entries(m).map(([supplier, r]) => { const avg = sum(r.late) / r.n; return { supplier, n: r.n, rate: r.ok / r.n, avg, sd: r.n > 1 ? Math.sqrt(sum(r.late.map((x) => (x - avg) ** 2)) / (r.n - 1)) : null }; }); }
   function inventory(item, monthly, incoming, A) {
-    const daily = monthly / 30.4, lead = num(item.leadDays) ?? 0, free = item.onHand - item.committed;
-    const sd = daily * A.demandVar * Math.sqrt(Math.max(lead, 1) * 7), safety = A.serviceZ * sd, reorder = daily * lead + safety;
-    const due = sum(incoming.filter((p) => p.inDays <= lead).map((p) => p.qty)), all = sum(incoming.map((p) => p.qty));
+    const vary = forecastError(item.history) ?? A.demandVar, daily = monthly / 30.4, lead = num(item.leadDays) ?? 0, free = item.onHand - item.committed - (num(item.held) || 0);
+    const sd = daily * vary * Math.sqrt(Math.max(lead, 1) * 7), safety = A.serviceZ * sd, reorder = daily * lead + safety;
+    const due = sum(incoming.filter((p) => p.inDays <= lead).map((p) => p.qty)), all = sum(incoming.map((p) => p.qty)), sim = simulate(free, daily, incoming, Math.max(lead, 30));
     const cover = daily > 0 ? free / daily : Infinity;
-    const risk = daily > 0 ? (sd > 0 ? 1 - cdf((free + due - daily * lead) / sd) : free + due < daily * lead ? 1 : 0) : 0;
+    /* Test every moment stock is lowest: just before each delivery, and at the end of the restock time. */
+    const slip = num(item.leadSd) || 0, when = [...incoming.filter((p) => p.inDays > 0 && p.inDays < lead).map((p) => p.inDays), Math.max(lead, 1)];
+    const risk = daily > 0 ? Math.max(...when.map((t) => { const have = free + sum(incoming.filter((p) => p.inDays < t).map((p) => p.qty)), s = Math.sqrt((daily * vary * Math.sqrt(t * 7)) ** 2 + (daily * slip) ** 2), gap = have - daily * t; return s > 0 ? 1 - cdf(gap / s) : gap < 0 ? 1 : 0; })) : 0;
     const life = known(item.shelfDays) ? item.shelfDays : null, spoil = life === null ? null : Math.max(0, free + all - daily * life * A.usableShelf);
-    return { daily, free, safety, reorder, cover, incoming: all, projected: free + due - daily * lead, risk, spoil, cash: (free + all) * (num(item.cost) || 0), status: free < 0 ? "Oversold" : free + due <= reorder ? "Reorder" : cover > A.maxCoverDays ? "Too much" : "Healthy" };
+    return { daily, free, safety, reorder, cover, incoming: all, projected: free + due - daily * lead, risk, sim, vary, measured: forecastError(item.history) !== null, spoil, cash: (free + all) * (num(item.cost) || 0), status: free < 0 ? "Oversold" : sim.firstOut !== null && sim.firstOut <= lead && due > 0 && free + due > reorder ? "Gap" : free + due <= reorder ? "Reorder" : cover > A.maxCoverDays ? "Too much" : "Healthy" };
   }
 
   /* ---------- growth and capacity ---------- */
@@ -282,11 +339,11 @@
 
   /* ---------- customer messages ---------- */
   const TOPICS = [
-    ["safety", "Possible safety report", /\b(allerg\w*|hospital|rash|vomit\w*|swelling|breath\w*|sick|ill|stomach|cramps?|recall\w*|expired|spoiled|mold\w*|smells? (?:bad|off))\b/i, 0],
+    ["safety", "Possible safety report", /\b(allerg\w*|hives|hospital|doctor|rash\w*|vomit\w*|thr(?:ow|ew|owing|own) up|nause\w*|diarrhea|swell\w*|swollen|breath\w*|sick|ill|dizzy|faint\w*|burn(?:s|ed|ing)?|stomach|cramps?|pregnan\w*|nursing|breastfeed\w*|medication|recall\w*|expired|spoiled|mold\w*|tamper\w*|seal|glass|metal|smells? (?:bad|off|rotten|sour)|went bad)\b/i, 0],
     ["billing", "Billing or refund", /\b(refunds?|money back|charged?|billing|invoice|double charge\w*)\b/i, 1],
     ["cancel", "Cancellation", /\b(cancel\w*|unsubscribe|stop (?:my|the) (?:subscription|membership))\b/i, 1],
-    ["delivery", "Delivery", /\b(track\w*|where is|not arrived|never (?:received|arrived|came)|late|delay\w*|missing|lost)\b/i, 2],
-    ["product", "Product quality or taste", /\b(clump\w*|mix\w*|thick|foam\w*|dissolv\w*|texture|taste\w*|flavou?r\w*|sweet|leak\w*)\b/i, 3]];
+    ["delivery", "Delivery", /\b(track\w*|where is|not arrived|never (?:received|arrived|came)|late|delay\w*|missing|lost|pending|confirmation)\b/i, 2],
+    ["product", "Product quality or taste", /\b(clump\w*|mix\w*|thick|foam\w*|dissolv\w*|texture|taste\w*|aftertaste|chalk\w*|bland|sweet|leak\w*)\b/i, 3]];
   function triage(text) {
     const hits = TOPICS.map(([k, label, re, rank]) => { const m = text.match(re); return m ? { k, label, rank, words: m[0] } : null; }).filter(Boolean).sort((a, b) => a.rank - b.rank);
     return { issues: hits, urgent: hits.some((h) => h.k === "safety"), urgency: !hits.length ? "Low" : hits[0].rank === 0 ? "Now" : hits[0].rank === 1 ? "Today" : hits[0].rank === 2 ? "Today" : "This week" };
@@ -295,22 +352,28 @@
   const promises = (t) => (String(t).match(/\b(we will refund|you will (?:be refunded|receive a (?:refund|replacement))|we(?:'ll| will) (?:send|ship) (?:you )?a (?:new|replacement)|guarantee\w*|will arrive (?:by|on)|is safe for you|will cure)\b/gi) || []);
 
   /* ---------- approvals ---------- */
+  const DOCS = { coa: ["quality", "Certificate of analysis"], facility: ["quality", "Facility certificate"], label: ["quality", "Label and safety review"], lab: ["testing", "Independent lab test"], panel: ["testing", "Member sample panel"] };
+  /** A note is not proof. Each document needs a file reference, a named reviewer, a date, and a pass. */
+  const docOk = (d) => !!(d && String(d.ref || "").trim() && String(d.by || "").trim() && toDay(d.on) !== null && d.pass === true);
+  function docState(p, group) { const open = Object.entries(DOCS).filter(([k, v]) => v[0] === group && !docOk((p.docs || {})[k])).map(([, v]) => v[1].toLowerCase()); return { ok: !open.length, why: open.length ? `Still needs: ${open.join(", ")}.` : "Every document has a reference, a reviewer, and a date." }; }
   function approvalGates(p, q, ctx) {
-    const A = ctx.A, c = priceCeiling(p, A), b = benchmarkStatus(p.club, A.today, A.maxAge), l = q ? landedQuote(q, A) : null, price = l ? memberPrice(l.landed, A) : null, cash = q ? quoteCash(q, ctx.demand, p.shelfMonths, A) : null;
+    const A = ctx.A, c = priceCeiling(p, A), b = benchmarkStatus(p.club, A.today, A.maxAge), br = benchmarkStatus(p.brand, A.today, A.maxAge), want = demandEvidence(p, A), papers = docState(p, "quality"), tests = docState(p, "testing"), l = q ? landedQuote(q, A) : null, price = l ? memberPrice(l.landed, A) : null, cash = q ? quoteCash(q, ctx.demand, p.shelfMonths, A) : null;
     const eta = q && known(q.lead) ? toDay(A.today) + q.lead * 7 + 14 : null, launch = toDay(p.launch);
     return [
-      { k: "benchmark", label: "Price comparison is fresh and like for like", ok: b.ok, why: b.why },
+      { k: "benchmark", label: "Costco price is fresh and like for like", ok: b.ok, why: b.why },
+      { k: "brand", label: "Leading-brand price is fresh and like for like", ok: br.ok, why: br.why },
+      { k: "want", label: "Members have shown they want it", ok: want.ok, why: want.ok ? want.text + "." : want.text + (want.parts.length ? ". Needs 30 votes, 30 reservations, or 200 page visits." : "") },
       { k: "quote", label: "Supplier quote is complete and checked by a person", ok: !!(q && q.verified && !q.example && !l.missing.length), why: !q ? "No quote is chosen." : q.example ? "This is an example quote." : l.missing.length ? "Missing: " + l.missing.join(", ") + "." : q.verified ? "Every term is confirmed." : "Nobody has confirmed the terms." },
       { k: "economics", label: "Price passes the rule", ok: price !== null && c.regular !== null && price <= c.regular + 0.005, why: price === null || c.regular === null ? "Not enough data to price it." : `Members would pay $${price.toFixed(2)}. The most allowed is $${c.regular.toFixed(2)}.` },
-      { k: "quality", label: "Quality documents are on file", ok: !!(p.checks.quality || "").trim(), why: p.checks.quality || "Nothing is recorded." },
-      { k: "testing", label: "Samples and lab tests passed", ok: !!(p.checks.testing || "").trim(), why: p.checks.testing || "Nothing is recorded." },
+      { k: "quality", label: "Quality documents are reviewed and signed", ok: papers.ok, why: papers.why },
+      { k: "testing", label: "Samples and lab tests are passed and signed", ok: tests.ok, why: tests.why },
       { k: "dates", label: "Stock can arrive before launch", ok: eta !== null && launch !== null && eta <= launch, why: eta === null ? "The lead time is not known." : launch === null ? "Set a launch date." : `Earliest arrival is ${isoDay(eta)}. Launch is ${p.launch}.` },
       { k: "exposure", label: `First order covers ${A.maxCoverMonths} months or less`, ok: !!(cash && cash.months !== null && cash.months <= A.maxCoverMonths), why: cash && cash.months !== null ? `It covers ${cash.months.toFixed(1)} months of expected demand.` : "Not enough data." }];
   }
   /** If any of these inputs change, an earlier approval no longer stands. */
   function fingerprint(p, q, ctx) {
     const c = p.club || {}, r = p.brand || {}, k = q || {};
-    return JSON.stringify([p.units, c.price, c.units, c.date, c.matched, r.price, r.units, p.launch, p.checks.quality, p.checks.testing, k.id, k.price, k.moq, k.deposit, k.lead, k.terms, k.freight, k.duty, k.packaging, k.packCost, k.testing, k.fx, k.verified, ctx.A.handling, ctx.A.fulfillPerPack, ctx.A.belowClub, ctx.A.belowBrand, Math.round(ctx.demand)]);
+    return JSON.stringify([p.units, c.price, c.units, c.date, c.matched, r.price, r.units, r.date, r.matched, p.launch, p.docs, p.want, k.id, k.price, k.moq, k.deposit, k.lead, k.terms, k.freight, k.duty, k.packaging, k.packCost, k.testing, k.fx, k.verified, ctx.A.handling, ctx.A.fulfillPerPack, ctx.A.belowClub, ctx.A.belowBrand, Math.round(ctx.demand)]);
   }
   function approvalState(p, q, ctx) {
     const gates = approvalGates(p, q, ctx), ready = gates.every((g) => g.ok), a = p.approval;
@@ -320,5 +383,5 @@
     return { gates, ready, status: ready ? "Ready for a decision" : "In research", why: ready ? "Every requirement passes. A person must still approve it." : `${gates.filter((g) => !g.ok).length} requirements are open.` };
   }
 
-  return { known, num, sum, toDay, isoDay, businessDays, scaled, benchmarkStatus, priceCeiling, memberPrice, landedCeiling, landedQuote, quoteCash, extractQuote, CRITERIA, score, postage, shippingCharge, fulfillCost, basket, memberYear, twoYear, cohort, SCENARIOS, sensitivity, thresholdTest, inventory, capacity, abTest, sampleSize, parseCSV, readOrders, STAGES, findExceptions, triage, promises, approvalGates, fingerprint, approvalState };
+  return { perOrderLimit, needed, reaction, REACTIONS, cashPlan, simulate, forecastError, lotsAtRisk, onTime, demandEvidence, DOCS, docOk, docState, known, num, sum, toDay, isoDay, businessDays, scaled, benchmarkStatus, priceCeiling, memberPrice, landedCeiling, landedQuote, quoteCash, extractQuote, CRITERIA, score, postage, shippingCharge, fulfillCost, basket, memberYear, twoYear, cohort, SCENARIOS, sensitivity, thresholdTest, inventory, capacity, abTest, sampleSize, parseCSV, readOrders, STAGES, findExceptions, triage, promises, approvalGates, fingerprint, approvalState };
 });
