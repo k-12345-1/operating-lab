@@ -24,7 +24,7 @@ An approved decision becomes a project with steps, an owner, a deadline, and a n
 
 ## The sourcing agent
 
-It runs only when the page is open inside Claude. `agent.js` holds the whole workflow.
+It runs only when the page is open inside Claude. "Turn on AI" in the left bar opens that copy, and each person uses their own Claude account. `agent.js` holds the whole workflow.
 
 1. Claude searches for makers and copies the words behind every number.
 2. Rules remove directories, duplicates, and any number its quote does not support.
