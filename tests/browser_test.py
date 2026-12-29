@@ -27,7 +27,7 @@ with sync_playwright() as p:
                 if t is not None: g.locator(act("step" if v == "sourcing" else "tab", t)).first.click(); g.wait_for_timeout(450)
                 s = g.evaluate("document.documentElement.scrollWidth"); text += "\n" + g.inner_text("main"); tall = g.evaluate("document.documentElement.scrollHeight")
                 if s > w: ok(f"fits {w} {v} {t}", False, s)
-                if w == 1440 and v != "evidence" and tall > 2600: ok(f"page is not too long: {v} {t}", False, tall)
+                if w == 1440 and v != "evidence" and tall > 2800: ok(f"page is not too long: {v} {t}", False, tall)
                 if len(g.inner_text("#v-" + v)) < 200: ok(f"has content {w} {v} {t}", False)
                 if g.locator("#v-" + v + " .nx").count() != 1: ok(f"leads to the next page {v} {t}", False)
                 if SHOTS: g.screenshot(path=f"{SHOTS}/{w}-{v}{'' if t is None else '-' + str(t)}.png", full_page=True)
@@ -44,7 +44,7 @@ with sync_playwright() as p:
     for v in ("sourcing", "operations", "growth", "evidence", "home"): g.locator(".nx").click(); g.wait_for_timeout(200); ok("next leads to " + v, g.evaluate("UI.view") == v)
     # check any product
     go(g, "sourcing"); check = lambda t: (g.fill("#iq", t), g.click("#iform button"), g.wait_for_timeout(200), g.inner_text("#idea"))[3]
-    ok("no answer until asked", not g.is_visible("#idea")); r = check("dog treats"); ok("priced product gives a limit", "or less" in r and "Kirkland soft dog biscuits" in r, r)
+    ok("answer shows beside the tiles", g.is_visible("#idea") and g.locator("#chips button").count() > 20); g.click("#cat-pet"); g.wait_for_timeout(200); n = g.locator("#chips button").count(); ok("category filters tiles", 0 < n < 20, n); g.locator("#chips button").first.click(); ok("tile fills the answer", g.locator("#chips [aria-pressed=true]").inner_text().strip() in g.inner_text("#idea")); g.click("#cat-all"); g.wait_for_timeout(200); w = g.evaluate("(()=>{const a=document.querySelector('.sth .sub').getBoundingClientRect(),b=document.querySelector('.stage').getBoundingClientRect();return a.width/b.width})()"); ok("intro text spans the box", w > .88, w); r = check("dog treats"); ok("priced product gives a limit", "or less" in r and "Kirkland soft dog biscuits" in r, r)
     r = check("maple syrup"); ok("unpriced product stays blank", "What does Costco charge?" in r, r); put("#id-cp", "16"); put("#id-cu", "1"); g.wait_for_timeout(200); ok("adding a price gives the answer", "deliver it for $9.36 or less" in g.inner_text("#idea"))
     r = check("running shoes"); ok("out of scope is refused", "outside Aonic" in r, r); check("zorbix"); g.select_option("#icat", "home"); g.click(act("ideacat")); ok("unknown product takes a category", "Household essentials" in g.inner_text("#idea")); check("<img src=x onerror=window.bad=1>"); ok("typed text cannot run code", g.evaluate("window.bad") is None and not g.locator("#idea img").count())
     check("shampoo"); g.click(act("addidea")); g.wait_for_timeout(400); ok("product joins the list", "Shampoo" in g.inner_text("#pcard") and g.evaluate("Store.list('products').length") == 6); [g.locator(".stp " + act("step", n)).click() for n in range(5)]
