@@ -41,8 +41,8 @@
   /** A comparison counts as validated only when a person checked the match and the price is fresh. */
   function benchmarkStatus(b, today, maxAge) {
     if (!b || !known(b.price) || b.price <= 0) return { ok: false, label: "Missing", why: "No usable price." };
-    const age = toDay(today) - toDay(b.date);
-    if (!Number.isFinite(age)) return { ok: false, label: "No date", why: "The price has no date." };
+    const seen = toDay(b.date), age = toDay(today) - seen;
+    if (seen === null) return { ok: false, label: "No date", why: "The price has no date." };
     if (age > maxAge) return { ok: false, label: "Stale", why: `The price is ${Math.round(age)} days old.` };
     if (!b.matched) return { ok: false, label: "Provisional", why: b.gap || "Nobody has confirmed that the products match." };
     return { ok: true, label: "Validated", why: "Fresh, and confirmed as like for like." };
