@@ -74,10 +74,12 @@
       return { s, monthly, late, ...C.inventory({ ...s, leadSd: slips[inc[0]?.supplier] || 0 }, monthly, inc.filter((p) => p.inDays >= 0), S.A) };
     }).sort((a, b) => b.risk - a.risk);
   }
+  /** The cash plan, with one set of members behind both the fees and the packs sold. */
+  const cashView = () => C.jointPlan(planBox(), stockView().map((r) => ({ id: r.s.id, free: r.free, monthly: r.monthly, cost: r.s.cost, leadDays: r.s.leadDays })), list("pos"), active(), S.A, 12);
   const orderView = () => { const r = C.readOrders(S.orders); return { ...r, ...C.findExceptions(r.orders, S.limits, C.toDay(S.ref) ?? C.toDay(S.A.today)) }; };
   function themes(filter) {
     const f = filter || {}, rows = D.REVIEWS.filter((r) => (!f.product || r.product === f.product) && (!f.months || r.months <= f.months) && (!f.stars || r.stars === f.stars));
     return { n: rows.length, rows: Object.entries(D.THEMES).map(([k, t]) => { const h = rows.filter((r) => r.themes.includes(k)); return { k, label: t[0], note: t[1], n: h.length, also: h.filter((r) => r.themes.length > 1).length, stars: h.length ? C.sum(h.map((r) => r.stars)) / h.length : 0, products: [...new Set(h.map((r) => D.REVIEW_PRODUCTS[r.product]))] }; }).filter((x) => x.n).sort((a, b) => b.n - a.n) };
   }
-  root.Store = { get S() { return S; }, get saved() { return saved; }, load, save, reset, replace, note, newId, today, plusDays, list, suppliersOf, quotesOf, chosen, active, demand, share, landed, money, rank, approval, item, itemKeys, lines, planBox, overLimit, stockView, orderView, themes };
+  root.Store = { get S() { return S; }, get saved() { return saved; }, load, save, reset, replace, note, newId, today, plusDays, list, suppliersOf, quotesOf, chosen, active, demand, share, landed, money, rank, approval, item, itemKeys, lines, planBox, overLimit, stockView, cashView, orderView, themes };
 })(typeof self !== "undefined" ? self : globalThis);

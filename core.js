@@ -115,14 +115,20 @@
   }
 
   /* ---------- opportunity score ---------- */
-  /** Votes, reservations, and page tests. With none of these, demand is only an opinion and scores low. */
-  function demandEvidence(p, A) {
-    const d = p.want || {}, asked = num(d.asked) || 0, yes = Math.min(num(d.yes) || 0, asked), seen = num(d.seen) || 0, signed = Math.min(num(d.signed) || 0, seen), held = num(d.held) || 0;
+  /** The low end of a 95% range for a rate, so a few lucky answers do not count as proof. */
+  const lowEnd = (k, n) => { if (!n) return 0; const z = 1.96, r = k / n; return Math.max(0, (r + (z * z) / (2 * n) - z * Math.sqrt((r * (1 - r)) / n + (z * z) / (4 * n * n))) / (1 + (z * z) / n)); };
+  const DEMAND = { asked: 30, yes: 0.4, held: 30, heldShare: 0.1, seen: 200, signed: 0.03 };
+  /** Two separate questions. Did we ask enough people? And did they act like buyers? Only the second one can approve an order. */
+  function demandEvidence(p, A, moq) {
+    const d = p.want || {}, T = DEMAND, asked = num(d.asked) || 0, yes = Math.min(num(d.yes) || 0, asked), seen = num(d.seen) || 0, signed = Math.min(num(d.signed) || 0, seen), held = num(d.held) || 0;
     const parts = []; if (asked) parts.push(`${yes} of ${asked} members said yes`); if (held) parts.push(`${held} reserved one`); if (seen) parts.push(`${signed} of ${seen} visitors signed up`);
-    const ok = asked >= 30 || held >= 30 || seen >= 200;
-    const share = asked >= 30 ? (yes / asked) * A.intent : null;
-    const level = held >= 30 ? 0.9 : asked >= 30 ? clamp(0.35 + yes / asked, 0, 0.85) : seen >= 200 ? clamp(0.3 + (signed / seen) * 5, 0, 0.8) : null;
-    return { ok, parts, share, level, text: parts.join(", ") || "Nobody has been asked yet." };
+    const needHeld = Math.max(T.held, Math.ceil((num(moq) || 0) * T.heldShare)), survey = asked >= T.asked, page = seen >= T.seen, likes = survey && lowEnd(yes, asked) >= T.yes, signs = page && lowEnd(signed, seen) >= T.signed, holds = held >= needHeld;
+    const researched = survey || page || held >= T.held, ok = holds || signs, against = !ok && ((survey && !likes) || (page && !signs));
+    const state = ok ? "Demand validated" : against ? "Asked, and demand is weak" : likes ? "Interest shown, not validated" : parts.length ? "Not enough answers" : "Not asked yet";
+    const why = ok ? parts.join(", ") + "." : against ? `${parts.join(", ")}. That is research, and it argues against this product.` : likes ? `${parts.join(", ")}. Saying yes is not buying. Next, ask for reservations or sign-ups.` : parts.length ? `${parts.join(", ")}. That is too few to rely on.` : "Nobody has been asked yet.";
+    const share = survey ? (yes / asked) * A.intent : null;
+    const level = holds ? 0.9 : signs ? 0.8 : survey || page ? clamp(Math.max(survey ? (yes / asked) * 0.6 : 0, page ? (signed / seen) * 5 : 0), 0, 0.6) : null;
+    return { ok, researched, against, likes, needHeld, parts, share, level, state, why, text: parts.join(", ") || "Nobody has been asked yet." };
   }
   const CRITERIA = [
     ["savings", "Expected yearly value to members", 14], ["headroom", "Room under the price rule", 12], ["demand", "Evidence of demand", 14], ["frequency", "How often it is bought", 8],
@@ -232,15 +238,24 @@
   }
   const REACTIONS = { good: { basket: 1.35, orders: 0.95, renew: 1, join: 1 }, mixed: { basket: 1.1, orders: 0.85, renew: 0.93, join: 0.95 }, bad: { basket: 1, orders: 0.65, renew: 0.7, join: 0.85 } };
   /** Month by month cash: membership money, stock payments, and product cost collected when items sell. */
-  function cashPlan(rows, items, pos, A, months) {
+  function cashPlan(rows, items, pos, A, months, path) {
+    const g = (m) => (path && path.length ? path[Math.min(m, path.length - 1)] : 1);
     const out = [], t0 = toDay(A.today), mon = (iso) => Math.max(0, Math.floor((toDay(iso) - t0) / 30.4)), st = items.map((i) => ({ left: Math.max(0, i.free), monthly: i.monthly, cost: num(i.cost) || 0, lead: Math.max(1, Math.round((num(i.leadDays) || 30) / 30.4)), id: i.id, due: [] })); let cash = 0;
     pos.forEach((p) => { const s = st.find((x) => x.id === p.item); if (!s || !["On order", "Planned"].includes(p.status) || toDay(p.eta) === null) return; s.due.push({ m: mon(p.eta), qty: p.qty, pay: p.qty * s.cost * (1 - (p.status === "Planned" ? 0 : A.deposit)) }); });
     for (let m = 0; m < months; m++) {
-      let stock = 0, sold = 0;
-      st.forEach((s) => { s.due.filter((d) => d.m === m).forEach((d) => { s.left += d.qty; stock += d.pay; }); const n = Math.min(s.left, s.monthly); s.left -= n; sold += n * s.cost; const coming = sum(s.due.filter((d) => d.m > m).map((d) => d.qty)); if (s.left + coming < s.monthly * (s.lead + 1)) { const q = s.monthly * 2; stock += q * s.cost * A.deposit; s.due.push({ m: m + s.lead, qty: q, pay: q * s.cost * (1 - A.deposit) }); } });
-      const member = rows[m] ? rows[m].contribution : 0, net = member + sold - stock; cash += net; out.push({ month: m + 1, member, sold, stock, net, cash });
+      let stock = 0, sold = 0, packs = 0, missed = 0;
+      st.forEach((s) => { s.due.filter((d) => d.m === m).forEach((d) => { s.left += d.qty; stock += d.pay; }); const want = s.monthly * g(m), n = Math.min(s.left, want); s.left -= n; sold += n * s.cost; packs += n; missed += want - n; const coming = sum(s.due.filter((d) => d.m > m).map((d) => d.qty)); if (s.left + coming < s.monthly * g(m + s.lead) * (s.lead + 1)) { const q = s.monthly * g(m + s.lead) * 2; stock += q * s.cost * A.deposit; s.due.push({ m: m + s.lead, qty: q, pay: q * s.cost * (1 - A.deposit) }); } });
+      const member = rows[m] ? rows[m].contribution : 0, net = member + sold - stock; cash += net; out.push({ month: m + 1, member, sold, stock, net, cash, packs, missed });
     }
     return { rows: out, low: Math.min(...out.map((r) => r.cash)), stock: sum(out.map((r) => r.stock)) };
+  }
+
+  /** One set of members drives both sides: the fees they pay and the packs they buy. Boxes per member come from the stock forecast, not from the example box. */
+  function jointPlan(box, items, pos, active, A, months) {
+    const packs = sum(items.map((i) => i.monthly)), perMember = active > 0 ? packs / active : 0, orders = box.n > 0 ? (perMember * 12) / box.n : 0, y = memberYear(box, orders, A), co = cohort(box, orders, A, months);
+    const rows = co.rows.map((r, m) => { const stay = active * (1 - ((1 - A.renew) * Math.min(m + 1, 12)) / 12), renewal = m < 12 ? (active / 12) * A.renew * A.renewFee : 0; return { ...r, members: stay + r.active, contribution: r.contribution + renewal + (stay * y.operating) / 12 }; });
+    const path = rows.map((r) => (active > 0 ? r.members / active : 1)), c = cashPlan(rows, items, pos, A, months, path);
+    return { ...c, perMember, orders, start: active, end: rows[rows.length - 1].members, rows: c.rows.map((r, m) => ({ ...r, members: rows[m].members, wanted: packs * path[m] })) };
   }
 
   /* ---------- inventory ---------- */
@@ -344,9 +359,12 @@
     ["cancel", "Cancellation", /\b(cancel\w*|unsubscribe|stop (?:my|the) (?:subscription|membership))\b/i, 1],
     ["delivery", "Delivery", /\b(track\w*|where is|not arrived|never (?:received|arrived|came)|late|delay\w*|missing|lost|pending|confirmation)\b/i, 2],
     ["product", "Product quality or taste", /\b(clump\w*|mix\w*|thick|foam\w*|dissolv\w*|texture|taste\w*|aftertaste|chalk\w*|bland|sweet|leak\w*)\b/i, 3]];
+  /* Words about a body, a child, a pet, or medicine. None of these prove a problem. Each one is reason enough for a person to read the message. */
+  const CARE = /\b(feel\w*|felt|react\w*|headaches?|heart|chest|skin|itch\w*|throat|tongue|lips?|face|blood|bleed\w*|pain\w*|hurt\w*|sore|fever|sleep\w*|shak(?:y|ing)|jitter\w*|sweat\w*|bathroom|toilet|runs|ache\w*|sons?|daughters?|kids?|child\w*|baby|toddler|infant|dogs?|cats?|puppy|pets?|meds|medicine\w*|prescri\w*|condition|diabet\w*|kidney\w*|liver|surgery|nurse|clinic|er|safe\w*|poison\w*|contaminat\w*|bugs?|hairs?|plastic|opened|broken|colou?r|odd|weird|strange|wrong|smell\w*)\b/i;
   function triage(text) {
     const hits = TOPICS.map(([k, label, re, rank]) => { const m = text.match(re); return m ? { k, label, rank, words: m[0] } : null; }).filter(Boolean).sort((a, b) => a.rank - b.rank);
-    return { issues: hits, urgent: hits.some((h) => h.k === "safety"), urgency: !hits.length ? "Low" : hits[0].rank === 0 ? "Now" : hits[0].rank === 1 ? "Today" : hits[0].rank === 2 ? "Today" : "This week" };
+    const care = text.match(CARE), safe = hits.some((h) => h.k === "safety"), why = safe ? "It may be a safety report." : care ? `It mentions "${care[0]}", which could be about safety.` : !hits.length ? "The rules do not know what this is." : "";
+    return { issues: hits, person: !!why, why, urgent: safe, urgency: !hits.length ? "Low" : hits[0].rank === 0 ? "Now" : hits[0].rank === 1 ? "Today" : hits[0].rank === 2 ? "Today" : "This week" };
   }
   /** Phrases a draft must not contain, because they promise something nobody has approved. */
   const promises = (t) => (String(t).match(/\b(we will refund|you will (?:be refunded|receive a (?:refund|replacement))|we(?:'ll| will) (?:send|ship) (?:you )?a (?:new|replacement)|guarantee\w*|will arrive (?:by|on)|is safe for you|will cure)\b/gi) || []);
@@ -357,12 +375,12 @@
   const docOk = (d) => !!(d && String(d.ref || "").trim() && String(d.by || "").trim() && toDay(d.on) !== null && d.pass === true);
   function docState(p, group) { const open = Object.entries(DOCS).filter(([k, v]) => v[0] === group && !docOk((p.docs || {})[k])).map(([, v]) => v[1].toLowerCase()); return { ok: !open.length, why: open.length ? `Still needs: ${open.join(", ")}.` : "Every document has a reference, a reviewer, and a date." }; }
   function approvalGates(p, q, ctx) {
-    const A = ctx.A, c = priceCeiling(p, A), b = benchmarkStatus(p.club, A.today, A.maxAge), br = benchmarkStatus(p.brand, A.today, A.maxAge), want = demandEvidence(p, A), papers = docState(p, "quality"), tests = docState(p, "testing"), l = q ? landedQuote(q, A) : null, price = l ? memberPrice(l.landed, A) : null, cash = q ? quoteCash(q, ctx.demand, p.shelfMonths, A) : null;
+    const A = ctx.A, c = priceCeiling(p, A), b = benchmarkStatus(p.club, A.today, A.maxAge), br = benchmarkStatus(p.brand, A.today, A.maxAge), want = demandEvidence(p, A, q && q.moq), papers = docState(p, "quality"), tests = docState(p, "testing"), l = q ? landedQuote(q, A) : null, price = l ? memberPrice(l.landed, A) : null, cash = q ? quoteCash(q, ctx.demand, p.shelfMonths, A) : null;
     const eta = q && known(q.lead) ? toDay(A.today) + q.lead * 7 + 14 : null, launch = toDay(p.launch);
     return [
       { k: "benchmark", label: "Costco price is fresh and like for like", ok: b.ok, why: b.why },
       { k: "brand", label: "Leading-brand price is fresh and like for like", ok: br.ok, why: br.why },
-      { k: "want", label: "Members have shown they want it", ok: want.ok, why: want.ok ? want.text + "." : want.text + (want.parts.length ? ". Needs 30 votes, 30 reservations, or 200 page visits." : "") },
+{ k: "want", label: "Members have acted like buyers", ok: want.ok, why: want.why + (want.ok ? "" : ` Needs ${want.needHeld} reservations, or sign-ups from a page test.`) },
       { k: "quote", label: "Supplier quote is complete and checked by a person", ok: !!(q && q.verified && !q.example && !l.missing.length), why: !q ? "No quote is chosen." : q.example ? "This is an example quote." : l.missing.length ? "Missing: " + l.missing.join(", ") + "." : q.verified ? "Every term is confirmed." : "Nobody has confirmed the terms." },
       { k: "economics", label: "Price passes the rule", ok: price !== null && c.regular !== null && price <= c.regular + 0.005, why: price === null || c.regular === null ? "Not enough data to price it." : `Members would pay $${price.toFixed(2)}. The most allowed is $${c.regular.toFixed(2)}.` },
       { k: "quality", label: "Quality documents are reviewed and signed", ok: papers.ok, why: papers.why },
@@ -383,5 +401,5 @@
     return { gates, ready, status: ready ? "Ready for a decision" : "In research", why: ready ? "Every requirement passes. A person must still approve it." : `${gates.filter((g) => !g.ok).length} requirements are open.` };
   }
 
-  return { perOrderLimit, needed, reaction, REACTIONS, cashPlan, simulate, forecastError, lotsAtRisk, onTime, demandEvidence, DOCS, docOk, docState, known, num, sum, toDay, isoDay, businessDays, scaled, benchmarkStatus, priceCeiling, memberPrice, landedCeiling, landedQuote, quoteCash, extractQuote, CRITERIA, score, postage, shippingCharge, fulfillCost, basket, memberYear, twoYear, cohort, SCENARIOS, sensitivity, thresholdTest, inventory, capacity, abTest, sampleSize, parseCSV, readOrders, STAGES, findExceptions, triage, promises, approvalGates, fingerprint, approvalState };
+  return { perOrderLimit, needed, reaction, REACTIONS, cashPlan, jointPlan, lowEnd, DEMAND, simulate, forecastError, lotsAtRisk, onTime, demandEvidence, DOCS, docOk, docState, known, num, sum, toDay, isoDay, businessDays, scaled, benchmarkStatus, priceCeiling, memberPrice, landedCeiling, landedQuote, quoteCash, extractQuote, CRITERIA, score, postage, shippingCharge, fulfillCost, basket, memberYear, twoYear, cohort, SCENARIOS, sensitivity, thresholdTest, inventory, capacity, abTest, sampleSize, parseCSV, readOrders, STAGES, findExceptions, triage, promises, approvalGates, fingerprint, approvalState };
 });

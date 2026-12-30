@@ -39,7 +39,7 @@
       if (out.agree[k] === "differ") notes.push(`Two reads disagree on the ${k === "moq" ? "minimum order" : "lead time"}: ${x} and ${y}.`);
       if (out.agree[k] === "one") { if (x === null) out[k] = b[k]; notes.push(`Only one of two reads found the ${k === "moq" ? "minimum order" : "lead time"}.`); }
     }
-    if (!out.trust) { const v = Object.values(out.agree); out.trust = makes === true ? (v.includes("differ") ? "Conflicting" : "Confirmed twice") : "Unconfirmed"; }
+    if (!out.trust) { const v = Object.values(out.agree); out.trust = makes === true ? (v.includes("differ") ? "Conflicting" : "AI cross-checked") : "Unconfirmed"; }
     return out;
   }
   const missing = (s) => [["price per finished pack", true], ["minimum order", s.moq.value === null || s.agree?.moq === "differ"], ["lead time", s.lead.value === null || s.agree?.lead === "differ"], ["certificates", !s.certs.value]].filter((x) => x[1]).map((x) => x[0]);
@@ -68,7 +68,7 @@
     if (!ok) { r.error = r.stages[0].note; r.ms = now() - t0; return r; }
     await stage("Rule check", async () => { const seen = [...(known || [])]; raw.slice(0, 8).forEach((x) => { const c = check(x, seen); if (c.status === "drop") r.dropped.push({ name: c.name || "Unnamed", why: c.notes[0] }); else { seen.push(c); r.found.push(c); } }); return `${r.found.length} kept, ${r.dropped.length} removed`; });
     if (!r.found.length) { r.error = "Every result failed a check, so nothing was kept."; r.ms = now() - t0; return r; }
-    const second = await stage("Second look", async () => { const j = await ask(P2(p, r.found), true), L = Array.isArray(j) ? j : []; r.found = r.found.map((s) => compare(s, L.find((y) => str(y && y.name).toLowerCase() === s.name.toLowerCase()))); return `${r.found.filter((s) => s.trust === "Confirmed twice").length} confirmed twice, ${r.found.filter((s) => s.trust !== "Confirmed twice").length} need a person to check`; });
+    const second = await stage("Second look", async () => { const j = await ask(P2(p, r.found), true), L = Array.isArray(j) ? j : []; r.found = r.found.map((s) => compare(s, L.find((y) => str(y && y.name).toLowerCase() === s.name.toLowerCase()))); return `${r.found.filter((s) => s.trust === "AI cross-checked").length} cross-checked by AI, ${r.found.filter((s) => s.trust !== "AI cross-checked").length} have open questions. A person must verify all of them`; });
     if (!second) r.found = r.found.map((s) => compare(s, null));
     await stage("Outreach drafts", async () => { let L = []; try { const j = await ask(P3(p, r.found), false); L = Array.isArray(j) ? j : []; } catch (e) { L = []; } r.found.forEach((s) => { const d = L.find((y) => str(y && y.name).toLowerCase() === s.name.toLowerCase()), text = d && String(d.email || "").replace(/\r/g, "").replace(/\s*\u2014\s*/g, ", ").trim(), bad = text ? draftProblems(text, opt.secrets) : ["missing"]; if (bad.length) { s.email = draft(p, s); s.emailBy = "rules"; r.fixed++; } else { s.email = text; s.emailBy = "Claude"; } r.drafts++; }); return `${r.drafts} drafts, ${r.fixed} written by rules after a failed check`; });
     r.ms = now() - t0; return r;

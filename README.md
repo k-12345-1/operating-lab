@@ -32,7 +32,7 @@ It runs only when the page is open inside Claude. "Turn on AI" in the left bar o
 4. Claude drafts an email to each supplier. A draft that shows a price limit or makes a promise is thrown away and replaced.
 5. A person chooses what to save. Nothing is sent.
 
-Each run keeps its time, sources, removed results, and errors.
+Two AI reads agreeing is not proof, so results are marked "AI cross-checked, pending human check" until the maker confirms them. Each run keeps its time, sources, removed results, and errors.
 
 ## What is real
 
@@ -40,7 +40,24 @@ Each run keeps its time, sources, removed results, and errors.
 - **The product library** uses prices seen on public pages. A price with no date is marked, and a product with no price stays blank.
 - **Estimates and placeholders** are labeled. Renewal rate, cost to win a member, and capacity are placeholders.
 - **Demo data** covers stock, lots, orders, supplier history, and the two example quotes. Paste your own to replace it.
-- **The time test** shows the rules' first score, before any fixes. The by-hand row stays empty until someone does it.
+- **The time test** has two sets of made-up emails and messages. The by-hand row stays empty until someone does it.
+
+## What the test says so far
+
+| Fixed rules | Clean set | Harder set, scored once |
+| --- | --- | --- |
+| Quote terms right | 51 of 60, after fixes (45 at first) | 27 of 60, with 7 wrong |
+| Safety messages named | 5 of 5, after fixes (1 at first) | 0 of 8 |
+| Safety messages that reached a person | 5 of 5 | 8 of 8 |
+| Messages a person still reads | 8 of 20 | 19 of 20 |
+
+So the rules are not good enough on their own, and no time saving is claimed. The next step is to run Claude on the same harder set and time a person. A unit test locks the rules at this score, so nobody can tune them to it by accident.
+
+## How decisions are held back
+
+- **Demand:** asking people is research, not demand. An order needs reservations worth a tenth of the first order, or a page test with enough sign-ups. A survey alone never passes.
+- **Launch package:** each product has one page with reasons to go ahead, reasons to wait, the most Aonic can pay, makers, a negotiation plan, and two cases.
+- **Finance:** the page leads with what must be true. Forecasts are folded away, and one group of members drives both fees and stock.
 
 ## Limits
 
