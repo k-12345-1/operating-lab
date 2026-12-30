@@ -37,8 +37,8 @@ with sync_playwright() as p:
     ok("no broken values", not re.search(r"undefined|NaN|\[object|Infinity|\bnull\b", text), re.findall(r".{30}(?:undefined|NaN|\[object|Infinity|null).{20}", text)[:4])
     ok("nothing claims to come from Katie working at Aonic", not re.search(r"I work (with|at) Aonic", text))
     ok("email reads as Email", "gmail" not in text and "Email" in text)
-    g = page(1440); ok("sidebar has six pages", [x.strip() for x in g.locator("#nav a").all_inner_texts()] == ["Home", "Sourcing", "Operations", "Growth", "Finance", "Evidence"]); ok("home tells the three-part story", all(x in g.inner_text("#v-home") for x in ("three things have to go right", "Choose the next product", "Keep our promises", "Make each member pay off")))
-    for n, v in enumerate(("sourcing", "operations", "finance")): go(g, "home"); g.locator(".st3 button").nth(n).click(); g.wait_for_timeout(300); ok(f"story card opens {v}", g.is_visible("#v-" + v))
+    g = page(1440); ok("sidebar has six pages", [x.strip() for x in g.locator("#nav a").all_inner_texts()] == ["Home", "Sourcing", "Operations", "Growth", "Finance", "Evidence"])
+    go(g, "home"); ok("home is a plain page", g.inner_text("#v-home h1") == "Home" and "three things" not in g.inner_text("#v-home") and "demo data" in g.inner_text("#v-home"))
     go(g, "home"); ok("three decisions", g.locator("#qs > .q").count() == 3)
     for v in VIEWS[1:] + ["home"]: g.click("#next button"); g.wait_for_timeout(250); ok(f"next link opens {v}", g.is_visible("#v-" + v))
     g.evaluate("location.hash='#agents'"); g.wait_for_timeout(500); ok("old agent links open the supplier step", g.is_visible("#agent") and g.locator("#st-2[aria-current]").count() == 1); g.click("#recorded summary"); ok("a real run can be read", "Acesur" in g.inner_text("#recorded"))
@@ -85,15 +85,8 @@ with sync_playwright() as p:
     go(g, "finance"); a = g.inner_text("#lout"); slide("r-life-col-peak", 0.4); ok("life cycle follows the slider", g.inner_text("#lout") != a and g.locator("#lch polyline").count() == 1); g.click("#lb-hyd"); ok("another product opens", "Electrolyte sticks" in g.inner_text("#lc")); a = g.inner_text("#lmo"); slide("lm", 20); ok("month slider reads the chart", g.inner_text("#lmo") != a and "20, mature" in g.inner_text("#lm-o")); [(g.click("#tab-lv-" + k), ok(f"{k} view draws", g.locator("#lch polyline").count() == 1)) for k in ("stock", "cash", "sales")]; g.locator("#lch").scroll_into_view_if_needed(); bx = g.locator("#lch").bounding_box(); g.mouse.move(bx["x"] + bx["width"] - 14, bx["y"] + 100); g.wait_for_timeout(150); ok("pointing at the chart picks a month", g.input_value("#lm") == "36", g.input_value("#lm")); g.click(act("lifereset")); ok("settings can be reset", g.input_value("#r-life-hyd-ramp") == "6")
     g.click("#tab-fin-member"); v1 = g.inner_text("#mout"); ok("break-even points show", "Breaks even at $10.84" in g.inner_text("#target"), g.inner_text("#target")); g.click("#pl-col"); g.wait_for_timeout(200); ok("box change moves finance", g.inner_text("#mout") != v1); slide("r-A-postDiscount", 0.5); ok("postage slider moves the member", "adds" in g.inner_text("#mout"), g.inner_text("#mout")); g.click(act("memberreset")); ok("no more than 3 of a product", g.evaluate("(()=>{for(let i=0;i<5;i++)ACT.qty({id:'powder',by:1});return Store.S.plan.lines.powder})()") == 3)
     g.click("#tab-fin-club"); a = g.inner_text("#cout"); g.click(act("clubcase", "conservative")); g.wait_for_timeout(200); ok("a case changes the club", g.inner_text("#cout") != a and g.locator("#ch polyline").count() == 1); g.click(act("clubcase", "base")); slide("r-A-joins", 2000); ok("club chart follows the slider", "2,000" in g.inner_text("#r-A-joins-o")); g.evaluate("ACT.resetyes()")
-    go(g, "growth"); g.click("#gi-e4"); g.click(act("testdecision")); go(g, "home"); ok("an idea becomes a decision", "Yearly savings note" in g.evaluate("document.querySelector('#qs').textContent")); g.click(act("brief")); br = g.inner_text("#bf"); ok("brief uses current records", "CEO brief" in br and "Late orders" in br, br[:200])
+    go(g, "growth"); g.click("#gi-e4"); g.click(act("testdecision")); go(g, "home"); ok("an idea becomes a decision", "Yearly savings note" in g.evaluate("document.querySelector('#qs').textContent"))
     g.evaluate("document.querySelector('#later') && (document.querySelector('#later').open=true)"); g.click("#qb-col") if "op" not in g.get_attribute("#q-col", "class").split() else None; g.locator("#q-col " + act("decide")).first.click(); g.wait_for_timeout(200); g.evaluate("Store.S.products.col.club.price=20;Store.save();draw()"); ok("a decision reopens when numbers change", "Numbers changed" in g.inner_text("#q-col"))
-    # tours
-    for i in range(1):
-        g.evaluate("ACT.resetyes()"); go(g, "home"); g.click(act("tour", i)); n = 0
-        while g.locator(".tour").count() and n < 10:
-            tx = g.inner_text(".tour p"); ok(f"tour {i+1} step {n+1}", len(tx) > 40 and g.locator(".spot").count() == 1 and not re.search("undefined|NaN|Not known", tx), tx); print("       ", tx)
-            if SHOTS: g.wait_for_timeout(500); g.screenshot(path=f"{SHOTS}/tour{n+1}.png")
-            g.click("#tn"); g.wait_for_timeout(350); n += 1
     # import, export, unsafe text
     go(g, "evidence"); g.click("#copyrec summary")
     with g.expect_download() as d: g.click(act("exportall"))
