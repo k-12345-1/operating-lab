@@ -258,6 +258,24 @@
     return { ...c, perMember, orders, start: active, end: rows[rows.length - 1].members, rows: c.rows.map((r, m) => ({ ...r, members: rows[m].members, wanted: packs * path[m] })) };
   }
 
+  /** One product from launch to retirement, month by month. It sells at cost, so the best it can do is give back what was paid for stock. */
+  function lifecycle(o, months) {
+    const ramp = Math.max(1, Math.round(o.ramp)), hold = Math.max(0, Math.round(o.hold)), lead = Math.max(1, Math.round(o.lead)), S = [["Launch", 1, Math.max(1, Math.ceil(ramp * 0.35))]];
+    S.push(["Growth", S[0][2] + 1, ramp], ["Mature", ramp + 1, ramp + hold], ["Decline", ramp + hold + 1, months]);
+    const stages = S.map(([name, from, to]) => ({ name, from, to: Math.min(to, months) })).filter((s) => s.from <= s.to), at = (m) => (stages.find((s) => m >= s.from && m <= s.to) || stages[stages.length - 1]).name;
+    const share = (m) => { if (m <= ramp) { const x = m / ramp; return o.peak * (0.08 + 0.92 * (3 * x * x - 2 * x * x * x)); } return m <= ramp + hold ? o.peak : o.peak * (1 - o.fade) ** (m - ramp - hold); };
+    const want = (m) => (o.members + o.joins * m) * share(m) * o.packs, due = []; let left = o.first, cash = -o.launchCost - o.first * o.cost, low = cash, saved = 0, missed = 0, sold = 0, bought = o.first; const rows = [];
+    for (let m = 1; m <= months; m++) {
+      due.filter((d) => d.m === m).forEach((d) => { left += d.q; cash -= d.q * o.cost * (1 - o.deposit); });
+      const w = want(m), n = Math.min(left, w); left -= n; sold += n; missed += w - n; cash += n * o.cost; saved += n * o.saving;
+      const coming = sum(due.filter((d) => d.m > m).map((d) => d.q)), ahead = sum(Array.from({ length: lead + 1 }, (_, i) => want(m + 1 + i)));
+      if (m < months - lead && share(m) >= o.peak * 0.15 && left + coming < ahead) { const q = Math.max(o.batch, Math.ceil(ahead - left - coming + want(m + lead + 1))); due.push({ m: m + lead, q }); cash -= q * o.cost * o.deposit; bought += q; }
+      low = Math.min(low, cash); rows.push({ month: m, stage: at(m), share: share(m), want: w, sold: n, missed: w - n, stock: left, cash });
+    }
+    const top = rows.reduce((a, r) => (r.want > a.want ? r : a), rows[0]), retire = rows.find((r) => r.month > ramp + hold && r.share < o.peak * 0.25);
+    return { rows, stages, low, saved, missed, sold, bought, left, stuck: left * o.cost, peak: top, retire: retire ? retire.month : null, end: cash };
+  }
+
   /* ---------- inventory ---------- */
   const cdf = (z) => { const t = 1 / (1 + 0.3275911 * Math.abs(z) / Math.SQRT2), e = 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp((-z * z) / 2); return z >= 0 ? (1 + e) / 2 : (1 - e) / 2; };
   /** Walk through stock one day at a time, so a late delivery cannot hide an earlier stockout. */
@@ -401,5 +419,5 @@
     return { gates, ready, status: ready ? "Ready for a decision" : "In research", why: ready ? "Every requirement passes. A person must still approve it." : `${gates.filter((g) => !g.ok).length} requirements are open.` };
   }
 
-  return { perOrderLimit, needed, reaction, REACTIONS, cashPlan, jointPlan, lowEnd, DEMAND, simulate, forecastError, lotsAtRisk, onTime, demandEvidence, DOCS, docOk, docState, known, num, sum, toDay, isoDay, businessDays, scaled, benchmarkStatus, priceCeiling, memberPrice, landedCeiling, landedQuote, quoteCash, extractQuote, CRITERIA, score, postage, shippingCharge, fulfillCost, basket, memberYear, twoYear, cohort, SCENARIOS, sensitivity, thresholdTest, inventory, capacity, abTest, sampleSize, parseCSV, readOrders, STAGES, findExceptions, triage, promises, approvalGates, fingerprint, approvalState };
+  return { perOrderLimit, needed, reaction, REACTIONS, cashPlan, jointPlan, lifecycle, lowEnd, DEMAND, simulate, forecastError, lotsAtRisk, onTime, demandEvidence, DOCS, docOk, docState, known, num, sum, toDay, isoDay, businessDays, scaled, benchmarkStatus, priceCeiling, memberPrice, landedCeiling, landedQuote, quoteCash, extractQuote, CRITERIA, score, postage, shippingCharge, fulfillCost, basket, memberYear, twoYear, cohort, SCENARIOS, sensitivity, thresholdTest, inventory, capacity, abTest, sampleSize, parseCSV, readOrders, STAGES, findExceptions, triage, promises, approvalGates, fingerprint, approvalState };
 });

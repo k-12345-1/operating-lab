@@ -6,25 +6,26 @@ A working operating tool for a membership club that sells at cost. An independen
 
 ## What it does
 
-Aonic sells at cost, so three things have to go right: choose the next product, keep promises to members, and make each member pay off. The home page answers all three and links to the desk behind each one. Each page ends with a link to the next question, and a short walkthrough visits every page.
+Aonic sells at cost, so three things have to go right: choose the next product, keep promises to members, and make each member pay off. The home page answers all three and links to the page behind each one. Each page ends with a link to the next question, and a short walkthrough visits every page.
 
-One set of records feeds every desk, so a change in one place shows up in the others.
+One set of records feeds every page, so a change in one place shows up in the others.
 
-| Desk | What you can do |
+| Page | What you can do |
 | --- | --- |
-| Home | See the three answers, what is off track, what needs a decision, and what work is in progress |
-| Sourcing | Check any product, record demand, compare quotes, and approve a first order |
+| Home | See the three answers, what needs a decision, and what work is in progress |
+| Sourcing | One widget. Check a product, test demand, find makers with the agent, compare quotes, and decide |
 | Operations | See stock day by day, late orders, supplier timing, open work, and customer themes |
-| Growth | Plan a test, see how members might react, and check capacity |
-| Finance | See what must be true for a member to break even, and a cash plan that counts stock |
-| Agents | Run the sourcing agent, or read the rule checks |
-| Evidence | Check sources, take the time test, and see how it fits beside other systems |
+| Growth | One widget. Pick or add an idea, move the numbers, and see what it would take to prove it |
+| Finance | Shape a product's life from launch to retirement, find what makes a member pay off, and test the whole club |
+| Evidence | See what has been tested, where the numbers come from, and keep a copy of your records |
+
+It covers supplements, protein, hydration, and general wellness products.
 
 An approved decision becomes a project with steps, an owner, a deadline, and a number to prove it worked. It closes only with a measured result or a written lesson.
 
 ## The sourcing agent
 
-It runs only when the page is open inside Claude. "Turn on AI" in the left bar opens that copy, and each person uses their own Claude account. `agent.js` holds the whole workflow.
+Find it in Sourcing, under Suppliers. It runs only when the page is open inside Claude. "Turn on AI" in the left bar opens that copy, and each person uses their own Claude account. `agent.js` holds the whole workflow.
 
 1. Claude searches for makers and copies the words behind every number.
 2. Rules remove directories, duplicates, and any number its quote does not support.
@@ -34,7 +35,7 @@ It runs only when the page is open inside Claude. "Turn on AI" in the left bar o
 
 Two AI reads agreeing is not proof, so results are marked "AI cross-checked, pending human check" until the maker confirms them. Each run keeps its time, sources, removed results, and errors.
 
-**First full run:** olive oil on December 29, 2026. It found 5 companies and drafted 5 emails in 46 seconds, without stopping. Three look like a fit. It found no prices and no lead times. It also read a 500 liter minimum as 500 packs, so a new rule now removes minimums that are not counted in packs. The run is saved unedited in `recorded.js` and shown on the Agents page. Nobody has checked these makers by hand yet, so it does not show accuracy.
+**First full run:** olive oil on December 29, 2026, before the product list narrowed to wellness. It found 5 companies and drafted 5 emails in 46 seconds, without stopping. Three look like a fit. It found no prices and no lead times. It also read a 500 liter minimum as 500 packs, so a new rule now removes minimums that are not counted in packs. The run is saved unedited in `recorded.js` and shown on the Evidence page. Nobody has checked these makers by hand yet, so it does not show accuracy.
 
 ## What is real
 
@@ -59,7 +60,7 @@ So the rules are not good enough on their own, and no time saving is claimed. Th
 
 - **Demand:** asking people is research, not demand. An order needs reservations worth a tenth of the first order, or a page test with enough sign-ups. A survey alone never passes.
 - **Launch package:** each product has one page with reasons to go ahead, reasons to wait, the most Aonic can pay, makers, a negotiation plan, and two cases.
-- **Finance:** the page leads with what must be true. Forecasts are folded away, and one group of members drives both fees and stock.
+- **Finance:** each slider shows the point where a member breaks even. One group of members drives both fees and stock. Life cycle curves are placeholders until real sales replace them.
 
 ## Limits
 
@@ -83,7 +84,7 @@ Dates can be `2026-12-18` or `12/18/2026`. Leave out customer names and addresse
 | `recorded.js` | Saved real runs, unedited |
 | `ideas.js` | The product library, categories, and matching |
 | `store.js` | Shared records, saving, and values worked out from them |
-| `ui.js`, `app.js` | Helpers and the desks |
+| `ui.js`, `app.js` | Helpers and the pages |
 
 ```
 node --test tests/core.test.js tests/ideas.test.js tests/agent.test.js

@@ -41,7 +41,7 @@ const ART={coffee:`<svg viewBox="0 0 80 110" aria-hidden="true"><path d="M14 14h
 ART.stick = `<svg viewBox="0 0 90 110" aria-hidden="true"><path d="M8 40h74v66H8z" fill="#2f8f9d"/><path d="M70 40h12v66H70z" fill="#0002"/><rect x="18" y="10" width="12" height="34" rx="2" fill="#dff3f5"/><rect x="36" y="4" width="12" height="40" rx="2" fill="#bfe5ea"/><rect x="54" y="12" width="12" height="32" rx="2" fill="#dff3f5"/><rect x="16" y="58" width="46" height="28" rx="5" fill="#fff"/><path d="M24 68h28M24 77h18" stroke="#1d6470" stroke-width="3" stroke-linecap="round"/></svg>`;
 ART.other = `<svg viewBox="0 0 90 110" aria-hidden="true"><path d="M10 34h70v70H10z" fill="#9aa6d8"/><path d="M10 34l12-16h46l12 16z" fill="#7281c4"/><path d="M66 34h14v70H66z" fill="#0002"/><rect x="20" y="54" width="40" height="26" rx="5" fill="#fff"/></svg>`;
 ART.jar = `<svg viewBox="0 0 80 110" aria-hidden="true"><rect x="20" y="6" width="40" height="17" rx="4" fill="#22357e"/><path d="M16 26h48q6 0 6 8v62q0 10-10 10H20q-10 0-10-10V34q0-8 6-8z" fill="#5f7fd6"/><path d="M58 26h6q6 0 6 8v62q0 10-10 10h-4z" fill="#0002"/><rect x="10" y="48" width="60" height="34" fill="#fff"/><path d="M20 60h34M20 70h22" stroke="#22357e" stroke-width="3" stroke-linecap="round"/></svg>`;
-ART.pantry = pouch("#d9b23c", "#fffaf0", "#8d7220"); ART.pet = pouch("#8d5a7c", "#f7e9f2", "#5c3450");
+ART.well = ART.jar.replace(/#5f7fd6/g, "#8d5a7c").replace(/#22357e/g, "#5c3450");
 const drawing = (k) => (Object.hasOwn(ART, k) ? ART[k] : ART.other);
 
 /* ---------- optional AI. The page works without it. ---------- */

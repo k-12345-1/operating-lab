@@ -11,7 +11,7 @@
   const seed = () => ({
     v: 4, A: { ...copy(D.ASSUME), today: today() }, products: copy(D.PRODUCTS), suppliers: copy(D.SUPPLIERS), quotes: copy(D.QUOTES), weights: Object.fromEntries(C.CRITERIA.map(([k, , w]) => [k, w])),
     stock: copy(D.STOCK), pos: { ...copy(D.POS), p1: { ...copy(D.POS.p1), eta: plusDays(24) }, p2: { ...copy(D.POS.p2), eta: plusDays(45) } }, orders: D.ORDERS, ref: "2026-12-29", limits: { pack: 1, hand: 1, transit: 5 }, issues: {}, projects: copy(D.PROJECTS), experiments: copy(D.EXPERIMENTS),
-    feedback: [], decisions: {}, plan: { lines: { powder: 2, race: 1 }, orders: 12 }, ab: { av: 5000, aj: 100, bv: 5000, bj: 135, revenue: 0 }, goal: 25000, runs: [], hand: null, pilotAI: null, reactions: copy(C.REACTIONS), path: { joined: 1000, first: 640, second: 410, active: 300, renewed: null }, log: [] });
+    feedback: [], decisions: {}, plan: { lines: { powder: 2, race: 1 }, orders: 12 }, ab: { av: 5000, aj: 100, bv: 5000, bj: 135, revenue: 0 }, goal: 25000, life: {}, runs: [], hand: null, pilotAI: null, reactions: copy(C.REACTIONS), path: { joined: 1000, first: 640, second: 410, active: 300, renewed: null }, log: [] });
   const plain = (x) => x && typeof x === "object" && !Array.isArray(x);
   /** Accept saved or imported work, but only in the shape this tool expects. */
   function adopt(raw) {
@@ -21,6 +21,9 @@
     const fill = (set, blank) => Object.entries(set).forEach(([id, r]) => { if (!plain(r) || !/^[a-z0-9]+$/i.test(id)) delete set[id]; else set[id] = { ...blank(r), id }; });
     fill(s.products, (r) => { const b = { units: 1, yearly: 12, weight: 1, shelfMonths: 12, name: "Untitled", pack: "pack", unit: "unit", art: "bar", judge: {}, spec: "", needs: "", note: "", launch: "", ...D.blankProduct({}), ...r }; b.judge = { demand: 0.5, simple: 0.5, rules: 0.5, retention: 0.5, ...(plain(r.judge) ? r.judge : {}) }; b.docs = plain(r.docs) ? r.docs : {}; b.want = plain(r.want) ? r.want : {}; return b; });
     fill(s.quotes, (r) => D.blankQuote(r)); fill(s.projects, (r) => D.blankProject(r)); fill(s.experiments, (r) => D.blankExperiment(r)); ["suppliers", "stock", "pos"].forEach((k) => fill(s[k], (r) => r));
+    /* Products outside the current focus are retired, and new starting products are added to older saved copies. */
+    ["oil", "coffee", "wash"].forEach((k) => { delete s.products[k]; ["suppliers", "quotes"].forEach((t) => Object.values(s[t]).forEach((r) => r.product === k && delete s[t][r.id])); delete s.plan.lines[k]; delete s.decisions[k]; });
+    Object.entries(D.PRODUCTS).forEach(([k, p]) => { if (!s.products[k]) s.products[k] = copy(p); });
     s.A.today = today();
     return s;
   }
