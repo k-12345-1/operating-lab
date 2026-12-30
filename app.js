@@ -2,7 +2,7 @@
 "use strict";
 Store.load();
 const VIEWS = ["home", "sourcing", "operations", "growth", "finance"];
-const UI = { by: "all", size: 4, area: "warehouse", tac: "partners", view: "home", product: "col", step: 0, run: "", busy: "", open: "post", runs: {}, read: null, pick: "own" };
+const UI = { size: 100000, area: "warehouse", tac: "partners", view: "home", product: "col", step: 0, run: "", busy: "", open: "post", runs: {}, read: null, pick: "own" };
 const calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
 const P = () => Store.S.products[UI.product] || Object.values(Store.S.products)[0];
 /* ================= the product check ================= */
@@ -15,10 +15,10 @@ function ideaCard() {
   const m = ideaMath(x), cat = Ideas.CATS[x.cat], priced = m.regular !== null, own = UI.pick === "own", tag = (b) => (b.date ? day(b.date) : "date not shown") + (b.sale ? ", sale price" : "");
   const num = (k, l, v) => `<label for="id-${k}">${l}<input type="number" min="0" step="any" id="id-${k}" data-idea="${k}" value="${v ?? ""}"></label>`;
   return `<div class="idh">${drawing(x.art || cat.art)}<div><small>${cat.name}</small><h2>${esc(x.name)}</h2><p class="sm">${esc(x.pack)}</p></div></div>
-  <p class="vd ${priced ? (m.max > 0 ? "win" : "bad") : ""}">${!priced ? "What does Costco charge?" : m.max > 0 ? `A supplier must deliver it for ${usd(m.max)} or less` : "This size cannot work"}</p>
-  <p class="sub">${!priced ? "I have not found a reliable price for this one, so I left it blank. Add one and the answer appears." : m.max > 0 ? `Product, packaging, and freight included` : `Members could pay at most ${usd(m.regular)}, and packing costs use that up. It needs at least ${whole(m.least)} ${esc(x.unit)}s in the pack.`}</p>
-  ${priced ? bars([...(m.club !== null ? [[`${esc(x.club.name)}, ${tag(x.club)} ${link(x.club.url, "Source")}`, m.club, 0, 1]] : []), ...(m.brand !== null ? [[`${esc(x.brand.name)}, ${tag(x.brand)} ${link(x.brand.url, "Source")}`, m.brand, 0, 1]] : []), ["Most a member can pay", m.regular, 1]]) : ""}
-  <details><summary>Good to know</summary><div class="idn" style="margin-top:0">${[priced && m.brand === null ? "Add the leading brand's price too. Aonic's rule also needs 40% off that, which could be stricter." : "", x.club && !x.club.date ? "The source did not show when this price was checked. Confirm it before using it." : "", x.club?.sale || x.brand?.sale ? "A sale price is in use, so the regular limit may be higher." : "", `Mailing it alone costs about ${usd(m.post)}${priced && m.post > m.regular * 0.5 ? ", so it has to ship with other items" : ""}.`, cat.rule, x.note, ...(x.flags || [])].filter(Boolean).map((t) => `<p>${esc(t)}</p>`).join("")}</div></details>
+  <p class="vd ${priced ? (m.max > 0 ? "win" : "bad") : ""}">${!priced ? "What does Costco charge?" : m.max > 0 ? `Aonic can pay a maker up to ${usd(m.max)}` : "This size cannot work"}</p>
+  <p class="sub">${!priced ? "I have not found a reliable price for this one, so I left it blank. Add one and the answer appears." : m.max > 0 ? `For one ${esc(x.pack)}, packed and delivered` : `Members could pay at most ${usd(m.regular)}, and packing costs use that up. It needs at least ${whole(m.least)} ${esc(x.unit)}s in the pack.`}</p>
+  ${priced ? bars([...(m.club !== null ? [[`${esc(x.club.name)} ${link(x.club.url, "Source")}`, m.club, 0, 1]] : []), ...(m.brand !== null ? [[`${esc(x.brand.name)} ${link(x.brand.url, "Source")}`, m.brand, 0, 1]] : []), ["Most a member should pay", m.regular, 1]]) : ""}
+  <details><summary>Good to know</summary><div class="idn" style="margin-top:0">${[x.club ? `Costco price: ${tag(x.club)}.` : "", x.brand ? `Brand price: ${tag(x.brand)}.` : "", priced && m.brand === null ? "Add the leading brand's price too. Aonic's rule also needs 40% off that, which could be stricter." : "", x.club && !x.club.date ? "The source did not show when this price was checked. Confirm it before using it." : "", x.club?.sale || x.brand?.sale ? "A sale price is in use, so the regular limit may be higher." : "", `Mailing it alone costs about ${usd(m.post)}${priced && m.post > m.regular * 0.5 ? ", so it has to ship with other items" : ""}.`, cat.rule, x.note, ...(x.flags || [])].filter(Boolean).map((t) => `<p>${esc(t)}</p>`).join("")}</div></details>
   ${own ? "" : `<details ${priced ? "" : "open"}><summary>${priced ? "Change the numbers" : "Add the numbers"}</summary><div class="f" style="padding-bottom:14px">${num("cp", "Costco price ($)", x.club?.price)}${num("cu", `Amount in it (${x.unit}s)`, x.club?.units)}${num("bp", "Leading brand price ($)", x.brand?.price)}${num("bu", `Amount in it (${x.unit}s)`, x.brand?.units)}${num("units", `Aonic pack size (${x.unit}s)`, x.units)}${num("weight", "Shipped weight (lb)", x.weight)}</div></details>`}
   <div class="acts" ${own ? "hidden" : ""}>${own ? "" : btn("Evaluate this product", "addidea", {}, "")}<span data-ai ${own ? "hidden" : ""}>${btn("Find prices with Claude", "aiidea")}</span></div><p class="by" id="ist" role="status"></p>`;
 }
@@ -28,7 +28,7 @@ function showIdea() { UI.pick = "idea"; draw(); }
 /* ================= sourcing ================= */
 const STEPS = ["Fit", "Makers", "Numbers"];
 const CHOICE = () => (UI.pick === "own" ? P().name : UI.ideaNote ? "" : UI.idea.name);
-const productCheck = () => { const every = ideaChips(), top = every.filter((c) => c.own), short6 = UI.cat === "all" && !UI.more && top.some((c) => c.name === CHOICE()), shown = short6 ? top : every; return `<div class="stage"><div class="sth"><h2>Check any product</h2></div><div><form id="iform" class="ask"><input id="iq" type="text" aria-label="Product" placeholder="Try zinc, creatine, or electrolytes" value="${esc(UI.ask)}" maxlength="60" autocomplete="off"><button type="submit">Check it</button></form><div class="cats" role="group" aria-label="Category">${[["all", "All"], ...Object.entries(Ideas.CATS).map(([k, c]) => [k, c.name.replace("General wellness", "Wellness")])].map(([k, l]) => `<button data-act="cat" data-id="${k}" id="cat-${k}" aria-pressed="${UI.cat === k}">${l}</button>`).join("")}</div><div class="chips" id="chips">${shown.map((c) => `<button ${c.own ? `data-act="product" data-id="${esc(c.own)}" id="ps-${esc(c.own)}"` : `data-act="idea" data-id="${esc(c.id)}"`} aria-pressed="${c.name === CHOICE()}">${drawing(c.art)}<span>${esc(c.name)}</span>${c.n ? `<small>Rank ${c.n}</small>` : ""}</button>`).join("")}</div>${short6 && every.length > top.length ? `<div class="acts">${btn(`Show ${every.length - top.length} more`, "more")}</div>` : ""}</div><div class="tagc" id="idea" aria-live="polite">${ideaCard()}</div>${UI.pick === "own" ? evaluate() : ""}</div>`; };
+const productCheck = () => { const every = ideaChips(), top = every.filter((c) => c.own), short6 = UI.cat === "all" && !UI.more && top.some((c) => c.name === CHOICE()), shown = short6 ? top : every; return `<div class="stage"><div><form id="iform" class="ask"><input id="iq" type="text" aria-label="Product" placeholder="Try zinc, creatine, or electrolytes" value="${esc(UI.ask)}" maxlength="60" autocomplete="off"><button type="submit">Check it</button></form><div class="cats" role="group" aria-label="Category">${[["all", "All"], ...Object.entries(Ideas.CATS).map(([k, c]) => [k, c.name.replace("General wellness", "Wellness")])].map(([k, l]) => `<button data-act="cat" data-id="${k}" id="cat-${k}" aria-pressed="${UI.cat === k}">${l}</button>`).join("")}</div><div class="chips" id="chips">${shown.map((c) => `<button ${c.own ? `data-act="product" data-id="${esc(c.own)}" id="ps-${esc(c.own)}"` : `data-act="idea" data-id="${esc(c.id)}"`} aria-pressed="${c.name === CHOICE()}">${drawing(c.art)}<span>${esc(c.name)}</span>${c.n ? `<small>Rank ${c.n}</small>` : ""}</button>`).join("")}</div>${short6 && every.length > top.length ? `<div class="acts">${btn(`Show ${every.length - top.length} more`, "more")}</div>` : ""}</div><div class="tagc" id="idea" aria-live="polite">${ideaCard()}</div>${UI.pick === "own" ? evaluate() : ""}</div>`; };
 /* The first order size: the chosen quote, or the smallest minimum a listed maker states. */
 const firstOrder = (p) => Store.chosen(p)?.moq || Math.min(...Store.suppliersOf(p.id).map((x) => Number(x.moq)).filter((x) => x > 0), Infinity) || null;
 const demandOf = (p) => { const n = firstOrder(p); return Core.demandEvidence(p, Store.S.A, Number.isFinite(n) ? n : null); };
@@ -39,7 +39,7 @@ function stepDemand(p) {
 }
 function drawSourcing() {
   const at = $("chips")?.scrollTop || 0;
-  $("v-sourcing").innerHTML = `<div class="hd"><h1>Market</h1></div>${productCheck()}`; if ($("chips")) $("chips").scrollTop = at;
+  $("v-sourcing").innerHTML = `<div class="hd"><h1>Market</h1><p class="sub">Pick a product to see the most Aonic can pay for it, and whether it is a good fit.</p></div>${productCheck()}`; if ($("chips")) $("chips").scrollTop = at;
 }
 /* The full evaluation, inside the same widget. */
 function evaluate() {
@@ -86,19 +86,22 @@ function counterText(q) {
   return `Hello,\n\nThank you for the quote. It was clear and quick, and we would like to find a way to work together.\n\nCould you help us with these points?\n${asks.map((a, i) => `${i + 1}. ${a}`).join("\n")}\n\nIn return, we can decide quickly and share a monthly forecast. If the price is hard to reach, please tell me which cost is driving it. We are happy to look at the formula or packaging with you.\n\nThank you,\n[Authorized Aonic buyer]`;
 }
 
-/* ================= sliders ================= */
-/* A slider that writes to the shared records as it moves. */
-const slide = (label, path, min, max, step, fmt, note = "") => { const v = Number(path.split(".").reduce((o, k) => o?.[k], Store.S)) || 0, id = "r-" + path.replace(/\./g, "-"); return `<label class="sl" for="${id}"><span>${esc(label)}<output id="${id}-o">${esc(FMT[fmt](v))}</output></span><input type="range" id="${id}" data-live="${esc(path)}" data-fmt="${fmt}" min="${min}" max="${Math.max(max, v)}" step="${step}" value="${v}">${note ? `<small>${note}</small>` : ""}</label>`; };
-const FMT = { pct: (v) => pct(v, Math.abs(v) < 0.1 && v !== 0 ? 1 : 0), signed: (v) => (v > 0 ? "+" : "") + pct(v), usd: (v) => usd(v, 0), cents: (v) => usd(v), times: (v) => `${v} times`, points: (v) => `+${(v * 100).toFixed(0)} points`, num: whole, num1: (v) => Number(v.toFixed(1)).toLocaleString("en-US"), plain: (v) => `${v > 0 ? "+" : ""}${Number(v.toFixed(Math.abs(v) < 100 ? 1 : 0)).toLocaleString("en-US")}`, months: (v) => `${v} month${v === 1 ? "" : "s"}`, off: (v) => { const b = Store.planBox(); return `${usd(b.postage)} an order`; } };
+/* ================= number inputs ================= */
+/* What sits around each number: a sign in front, a unit after, and how the shown number relates to the saved one. */
+const UNIT = { pct: ["", "%", 100], points: ["", "points", 100], usd: ["$", ""], cents: ["$", ""], times: ["", "times"], months: ["", "months"], num: ["", ""] };
+const shown = (v) => { const n = Number(v.toFixed(2)); return n.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(n) ? 0 : Number.isInteger(n * 10) ? 1 : 2, maximumFractionDigits: 2 }); };
+const typed = (t) => { const x = t.value.replace(/[$,%\s]/g, ""); return x === "" ? NaN : Number(x); };
+/* An input that writes to the shared records as you type. Percents are typed as whole numbers. */
+const entry = (label, path, kind = "num", min = 0, max = null) => { const v = Number(path.split(".").reduce((o, k) => o?.[k], Store.S)) || 0, id = "r-" + path.replace(/\./g, "-"), [a, b, k = 1] = UNIT[kind]; return `<label class="nf" for="${id}"><span>${esc(label)}</span><span class="nfi">${a ? `<i>${a}</i>` : ""}<input type="text" inputmode="decimal" autocomplete="off" id="${id}" data-live="${esc(path)}" data-k="${k}" ${min === null ? "" : `data-min="${min * k}"`} ${max === null ? "" : `data-max="${max * k}"`} value="${shown(v * k)}">${b ? `<i>${b}</i>` : ""}</span></label>`; };
 /* ================= finance ================= */
-const assume = (k) => { const i = Data.ASSUME_INFO[k]; return field(`${i[0]}${i[1] ? ` (${i[1]})` : ""}`, "A." + k, i[1] === "%" ? "pct" : "num"); };
 const paint = () => { if (UI.view === "finance") finDraw(); if (UI.view === "growth") growthDraw(); };
 
-/** A slider moved. Save it, then redraw only the numbers, so the slider keeps its grip. */
-function live(t) {
-  const v = Number(t.value), path = t.dataset.live, S = Store.S;
+/** A number was typed. Save it if it makes sense, then redraw only the answers, so the cursor stays put. */
+function live(t, done) {
+  const raw = typed(t), d = t.dataset; if (!Number.isFinite(raw)) { if (done) draw(); return; }
+  let v = Math.max(d.min === undefined ? -1e12 : Number(d.min), Math.min(d.max === undefined ? 1e12 : Number(d.max), raw)); if (t.id === "sz" || d.live === "months") v = Math.round(v); if (done) t.value = shown(v);
   if (t.id === "sz") { UI.size = v; return opsDraw(); }
-  if (!path) return; setPath(path, v); const o = $(t.id + "-o"); if (o) o.textContent = FMT[t.dataset.fmt](v); Store.save();
+  setPath(t.dataset.live, v / (Number(t.dataset.k) || 1)); Store.save();
   if (UI.view === "growth") growthDraw(); if (UI.view === "operations") opsDraw(); if (UI.view === "finance") finDraw();
 }
 
@@ -138,7 +141,7 @@ const ACT = {
   newgoal() { dialog(`<h2 id="dlgt">Add your own goal</h2><form id="gform" class="mt"><div class="f"><label for="ng-name">Goal<input id="ng-name" name="name" type="text" maxlength="50" placeholder="Such as 5-star reviews" required></label><label for="ng-kind">What it is about<select id="ng-kind" name="kind">${Object.entries(Strategy.KINDS).map(([k, x]) => `<option value="${k}">${x.name}</option>`).join("")}</select></label><label for="ng-now">Today<input id="ng-now" name="now" type="number" step="any" required></label><label for="ng-target">Target<input id="ng-target" name="target" type="number" step="any" required></label><label for="ng-unit">Unit<select id="ng-unit" name="unit"><option value="">Number</option><option value="$">Dollars</option><option value="%">Percent</option></select></label></div><p class="sm mt">You get tactics that fit, with starting numbers to replace.</p><div class="acts"><button type="submit">Add the goal</button>${btn("Cancel", "close")}</div></form>`); $("ng-name").focus(); },
   dropgoal(d) { delete Store.S.own[d.id]; Store.S.kpi = "members"; commit(); },
   async aitactic(d, b) { b.disabled = true; const name = own() ? own().name : Strategy.KPIS[Store.S.kpi].name, j = await askJSON(`Suggest one tactic for a membership club that sells wellness products at cost. The goal is: ${name}. It must help that goal directly and differ from: ${Object.values(tacSet()).map((t) => t.title).join(", ")}. JSON {"title": under six words}.`); b.disabled = false; if (j && j.title) { addTactic(tidy(j.title).slice(0, 60)); toast("Added. Set what you expect it to do."); } else toast("Claude did not answer. Please try again."); },
-  rankby(d) { UI.by = d.id; draw(); $("rk-" + d.id)?.focus({ preventScroll: true }); }, 
+  
   
   
   async challenge(d, b) { const o = opportunities().find((x) => x.k === d.id), t = $("ch-" + d.id); b.disabled = true; t.textContent = "Thinking"; const r = await askText(`You advise the CEO of a small membership club that sells wellness products at cost. In under 130 words, give the strongest reason not to do this now, the one number that would change your mind, and the cheapest way to get it. ${o.t}. ${bare(o.why)} ${bare(o.calc)} Risk: ${o.risk}`); b.disabled = false; t.textContent = r || "Claude did not answer. Please try again."; },
@@ -208,11 +211,11 @@ document.addEventListener("change", (ev) => {
     const p = d.set.split("."); if (["club", "brand"].includes(p[2]) && p[3] === "price" && S.products[p[1]][p[2]]) { S.products[p[1]][p[2]].matched = false; S.products[p[1]][p[2]].date = S.A.today; }
     setPath(d.set, v); return commit(); }
   if (d.idea) { const x = UI.idea, v = t.value === "" ? null : Math.max(0, Number(t.value)), k = d.idea, side = k[0] === "c" ? "club" : "brand"; if (k === "units" || k === "weight") { x[k] = v || 1; if (k === "units") x.pack = `pack of ${+(v || 1)} ${x.unit}s`; } else { const b = x[side] || { name: side === "club" ? "Costco" : "Leading brand", price: null, units: null }; x[side] = { ...b, [k[1] === "p" ? "price" : "units"]: v, date: Store.S.A.today, url: "", sale: false, name: side === "club" ? "Costco, entered by you" : "Leading brand, entered by you" }; if (x[side].price === null && x[side].units === null) x[side] = null; } showIdea(); if ($("idea").querySelector("details")) $("idea").querySelector("details").open = true; $("id-" + k)?.focus({ preventScroll: true }); return; }
-  if (d.live) { return Store.save(); }
+  if (d.live || t.id === "sz") return live(t, true);
   if (t.id === "kpi") { S.kpi = t.value; return commit(); }
   if (t.id === "imp" && t.files[0]) { const r = new FileReader(); r.onload = () => { let ok = false; try { ok = Store.replace(JSON.parse(r.result)); } catch (x) { ok = false; } toast(ok ? "Your copy is loaded." : "That file is not an Operating Lab copy. Nothing changed."); draw(); }; r.readAsText(t.files[0]); }
 });
-document.addEventListener("input", (ev) => { const t = ev.target; if (t.type === "range") return live(t); if (t.id === "tx") UI.reply = t.value; });
+document.addEventListener("input", (ev) => { const t = ev.target; if (t.dataset.live || t.id === "sz") return live(t); if (t.id === "tx") UI.reply = t.value; });
 document.addEventListener("submit", (ev) => {
   ev.preventDefault(); const f = ev.target, v = fd(f), S = Store.S;
   if (f.id === "iform") { const t = $("iq").value, r = Ideas.find(t); UI.ask = t; if (r.kind === "empty") return toast("Type a product first."); const own = Store.list("products").find((p) => p.name.toLowerCase() === t.trim().toLowerCase() || (p.name.toLowerCase().split(" ")[0].length > 3 && t.toLowerCase().includes(p.name.toLowerCase().split(" ")[0].replace(/s$/, "")) && r.kind !== "outside")); UI.ideaNote = null;
