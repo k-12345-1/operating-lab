@@ -6,13 +6,13 @@ A working operating tool for a membership club that sells at cost. An independen
 
 ## What it does
 
-Aonic sells at cost, so three things have to go right: choose the next product, keep promises to members, and make each member pay off. The home page answers all three and links to the page behind each one. Each page ends with a link to the next question, and a short walkthrough visits every page.
+Each page answers one question and ends with a link to the next.
 
 One set of records feeds every page, so a change in one place shows up in the others.
 
 | Page | What you can do |
 | --- | --- |
-| Home | See the three answers, what needs a decision, and what work is in progress |
+| Home | See what is off track, what needs a decision, and what work is in progress |
 | Sourcing | One widget. Check a product, test demand, find makers with the agent, compare quotes, and decide |
 | Operations | See stock day by day, late orders, supplier timing, open work, and customer themes |
 | Growth | One widget. Pick or add an idea, move the numbers, and see what it would take to prove it |

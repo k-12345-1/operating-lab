@@ -23,7 +23,7 @@
     fill(s.quotes, (r) => D.blankQuote(r)); fill(s.projects, (r) => D.blankProject(r)); fill(s.experiments, (r) => D.blankExperiment(r)); ["suppliers", "stock", "pos"].forEach((k) => fill(s[k], (r) => r));
     /* Products outside the current focus are retired, and new starting products are added to older saved copies. */
     ["oil", "coffee", "wash"].forEach((k) => { delete s.products[k]; ["suppliers", "quotes"].forEach((t) => Object.values(s[t]).forEach((r) => r.product === k && delete s[t][r.id])); delete s.plan.lines[k]; delete s.decisions[k]; });
-    Object.entries(D.PRODUCTS).forEach(([k, p]) => { if (!s.products[k]) s.products[k] = copy(p); });
+    Object.entries(D.PRODUCTS).forEach(([k, p]) => { if (!s.products[k]) s.products[k] = copy(p); else if (!s.products[k].cat) s.products[k].cat = p.cat; });
     s.A.today = today();
     return s;
   }
