@@ -1,0 +1,13 @@
+const test = require("node:test"), assert = require("node:assert"), S = require("../strategy.js");
+const x = { orders: 3, packs: 0.75, stockCost: 15, postage: 14, net: -10, service: 6, renewFee: 149, shipFee: 7.49, contactsPer100: 5, shipCapacity: 300, supportCapacity: 40, makerPacks: 50000, coverMonths: 2, members: 5000, joins: 500, renew: 0.75, cac: 50 };
+test("each limit is exactly full at the size it names", () => { for (const l of S.limits(x)) { const s = S.scale(l.at, x); assert.ok(Math.abs({ ship: s.shipUse, support: s.supportUse, maker: s.makerUse }[l.k] - 1) < 1e-9); } });
+test("limits come back smallest first", () => { const L = S.limits(x); assert.ok(L[0].at <= L[1].at && L[1].at <= L[2].at); assert.equal(L[0].k, "ship"); });
+test("messages past the team's limit need another answer", () => { assert.equal(S.scale(10000, x).alone, 0); const s = S.scale(1e6, x); assert.ok(Math.abs(s.contacts * (1 - s.alone) - 40) < 1e-6); });
+test("one month by hand", () => { const r = S.project(x, {}, 1); assert.ok(Math.abs(r.end - (5000 + 500 - 5000 * 0.25 / 12)) < 1e-9); assert.equal(r.spend, 0); });
+test("the gap answer closes the gap", () => { const g = S.plan(x, S.TACTICS, "members", 100000, 24); assert.ok(g.gap > 0 && g.need > 0); assert.ok(Math.abs(S.project(x, S.TACTICS, 24, g.need).end - 100000) < 1); });
+test("no gap means nothing more is needed", () => { assert.equal(S.plan(x, S.TACTICS, "members", 6000, 24).need, null); });
+test("a tactic that is off reports what it would add", () => { const on = S.plan(x, S.TACTICS, "members", 1e5, 24), off = S.plan(x, { ...S.TACTICS, ads: { ...S.TACTICS.ads, on: false } }, "members", 1e5, 24); assert.ok(Math.abs(on.adds.ads - off.adds.ads) < 1e-6 && on.end > off.end); });
+test("renewal never passes its cap", () => { assert.equal(S.project(x, { a: { on: true, points: 9 } }, 12).renew, 0.98); });
+test("free shipping costs the fees it gives up", () => { const r = S.project(x, { ship: { on: true, lift: 0, small: 0.5 } }, 1); assert.ok(Math.abs(r.spend - 5000 * 3 / 12 * 0.5 * 7.49) < 1e-6); });
+test("ranking follows the chosen rating", () => { const L = [{ k: "a", impact: 5, cost: 1, ease: 1, speed: 1 }, { k: "b", impact: 2, cost: 5, ease: 5, speed: 5 }]; assert.equal(S.order(L, "all")[0].k, "b"); assert.equal(S.order(L, "impact")[0].k, "a"); });
+test("unknown impact ranks as the smallest", () => { assert.equal(S.rateImpact(NaN), 1); assert.equal(S.rateImpact(-5), 1); assert.equal(S.rateImpact(3e6), 5); });
