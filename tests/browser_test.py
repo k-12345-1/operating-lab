@@ -48,7 +48,7 @@ with sync_playwright() as p:
     for v, n in zip(VIEWS, ("Home", "Market", "Operations", "Growth", "Finance")): go(g, v); ok(f"title matches the sidebar: {n}", g.inner_text(f"#v-{v} h1") == n)
     for v in VIEWS: go(g, v); n = len(g.inner_text("main").split()); ok(f"{v} stays short", n <= 300, n)
     go(g, "home")
-    for v in VIEWS[1:] + ["home"]: g.click("#next button"); g.wait_for_timeout(250); ok(f"next link opens {v}", g.is_visible("#v-" + v))
+    ok("no next links", not g.locator("#next, .nx").count())
     g.evaluate("location.hash='#agents'"); g.wait_for_timeout(500); g.evaluate("document.getElementById('more')?.setAttribute('open','')"); ok("old agent links open the supplier step", g.is_visible("#agent") and g.locator("#st-1[aria-pressed=true]").count() == 1); g.evaluate("location.hash='#evidence'"); g.wait_for_timeout(300); ok("old evidence links open home", g.is_visible("#v-home"))
 
     g = page(1440)
