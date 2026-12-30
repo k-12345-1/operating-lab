@@ -38,7 +38,7 @@ Every input is a placeholder. Each fact on the page has a Source link.
 
 ## The sourcing agent
 
-Find it in Market, under Makers. It runs only when the page is open inside Claude. "Turn on AI" in the left bar opens that copy, and each person uses their own Claude account. `agent.js` holds the whole workflow.
+Find it in Market, under Makers. It runs only when Claude is connected. The public page uses built-in rules. `agent.js` holds the whole workflow.
 
 1. Claude searches for makers and copies the words behind every number.
 2. Rules remove directories, duplicates, and any number its quote does not support.
@@ -98,7 +98,7 @@ Not known yet. In its first live run, Claude read five supplier emails in about 
 
 ## Limits
 
-It is a prototype. Records stay in one browser. There is no sign-in, shared database, or live connection. It never sends a message, places an order, or signs anything. The public link has no AI connection, and no API key is stored in this code. A live public version would need a small server that holds the key, checks who is asking, and limits use.
+It is a prototype. Records stay in one browser. There is no sign-in, shared database, or live connection. It never sends a message, places an order, or signs anything. The public page has no AI connection, and no API key is stored in this code.
 
 ## Code
 

@@ -48,7 +48,15 @@ const drawing = (k) => (Object.hasOwn(ART, k) ? ART[k] : ART.other);
 let AI = null, aiWeb = false;
 const STYLE = " Write in plain, warm, professional English at an eighth-grade level. Never use em dashes or semicolons. No markdown symbols. Do not invent facts or numbers.";
 const BY_RULES = "Built-in rules, no AI.", BY_AI = "Written by Claude. Check it before you use it.";
-async function connectAI() { try { if (window.claude?.use) { AI = await window.claude.use("sample"); if (AI) aiWeb = !!(await AI.limits()).webSearch; saver = await window.claude.use("downloads").catch(() => null); shared = await window.claude.use("db").catch(() => null); } } catch (x) { AI = null; } document.body.classList.toggle("noai", !AI); $("ais").textContent = AI ? "Claude is connected" : "Built-in rules, no AI"; $("ais").classList.toggle("on", !!AI); $("ton").hidden = !!AI; }
+/* The public page asks a small server, which holds the key and stops at a fixed spending limit. Empty means no server yet. */
+const SERVER = window.OPLAB_SERVER || "";
+function serverAI() {
+  const run = async (prompt, o = {}) => { const r = await fetch(SERVER, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ prompt, web: !!o.webSearch }) }), j = await r.json().catch(() => ({})); if (!r.ok) { if (r.status === 402) { AI = null; aiWeb = false; showAI("The AI limit has been reached"); toast("The AI spending limit has been reached. Everything else still works."); } else if (r.status === 429) toast("That is a lot of questions. Please try again in an hour."); throw { plain: "Claude did not answer." }; } return { text: String(j.text || "") }; };
+  run.json = async (prompt, o) => { const t = (await run(prompt, o)).text, a = t.search(/[[{]/), z = Math.max(t.lastIndexOf("]"), t.lastIndexOf("}")); return JSON.parse(a < 0 ? t : t.slice(a, z + 1)); };
+  return run;
+}
+const showAI = (off) => { document.body.classList.toggle("noai", !AI); $("ais").textContent = AI ? "Claude is connected" : off || "Built-in rules, no AI"; $("ais").classList.toggle("on", !!AI); };
+async function connectAI() { try { if (window.claude?.use) { AI = await window.claude.use("sample"); if (AI) aiWeb = !!(await AI.limits()).webSearch; saver = await window.claude.use("downloads").catch(() => null); shared = await window.claude.use("db").catch(() => null); } else if (SERVER) { const s = await fetch(SERVER).then((r) => r.json()); if (s.on) { AI = serverAI(); aiWeb = true; } } } catch (x) { AI = null; } showAI(); }
 async function askJSON(prompt, web) { if (!AI || (web && !aiWeb)) return null; try { return await AI.json(prompt + STYLE + " Return only JSON.", { modelTier: "default", cache: false, ...(web ? { webSearch: true } : {}) }); } catch (x) { return null; } }
 /* Same call, but errors reach the caller so the agent can record them. */
 const askOrFail = (prompt, web) => { if (!AI) throw { plain: "Claude is not connected on this page." }; if (web && !aiWeb) throw { plain: "Web search is not available here." }; return AI.json(prompt + STYLE + " Return only JSON.", { modelTier: "default", cache: false, ...(web ? { webSearch: true } : {}) }); };
