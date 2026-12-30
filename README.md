@@ -76,9 +76,25 @@ Two AI reads agreeing is not proof, so results are marked "AI cross-checked, pen
 
 ## How the pages connect
 
-- **Growth to Finance:** the tactics on the Growth page drive the cash chart in Finance. It counts the $49, $99, and $149 fees, refunds, tactic spending, shipping, support, stock, and fixed costs that rise with size.
-- **Operations:** when an area runs out of room, the page finds the cheapest mix of fixes. All fix costs are placeholders.
-- **New categories:** household spending is public data. The ratings for reorders, shipping, making, and Costco are my own judgment, and changing them can change the order.
+Every page reads and changes one model, in `model.js`.
+
+- **Market** adds a product: first order, extra postage, and any renewal lift.
+- **Operations** adds a fix: set-up cost, running cost, and room. A fix that would be ready too late is left out.
+- **Growth** adds members and spending. Each tactic has a small test with a budget, a deadline, a pass mark, and a result. A result can replace the guess in the plan.
+- **Finance** shows the cash all of that needs, in a cautious, expected, and hopeful version.
+- **Home** works out the decisions from the same model, plus the path from today to 100,000 and then one million members.
+
+## Real data
+
+Finance can read CSV exports of orders, members, marketing, quotes, inventory, and costs. The files stay in the browser. It shows each number before it is used, and it can go back to the examples. The sample files are made up.
+
+## New categories
+
+Store prices come from public pages. How often a home buys, and most weights, are my estimates. Products are ranked by what a buyer saves in a year, less the postage they add. With AI on, Claude can look for more, and each find needs a price and a source.
+
+## Does it save time?
+
+Not known. Market, under AI sourcing, times a person on five supplier emails and scores the answers. With AI on, it times Claude on the same five.
 
 ## Limits
 
@@ -96,6 +112,8 @@ It is a prototype. Records stay in one browser. There is no sign-in, shared data
 | `case.js` | The collagen sourcing case |
 | `recorded.js` | Saved real runs, unedited |
 | `ideas.js` | The product library, categories, and matching |
+| `model.js` | The one model behind every page: members, cash, launches, fixes, tests, and the path to one million |
+| `import.js` | Reads CSV exports in the browser |
 | `strategy.js` | What breaks at each size, the path to a goal, and the ranking |
 | `store.js` | Shared records, saving, and values worked out from them |
 | `ui.js`, `pages.js`, `app.js` | Helpers and the pages |

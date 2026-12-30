@@ -11,13 +11,13 @@
   const seed = () => ({
     v: 4, A: { ...copy(D.ASSUME), today: today() }, products: copy(D.PRODUCTS), suppliers: copy(D.SUPPLIERS), quotes: copy(D.QUOTES), weights: Object.fromEntries(C.CRITERIA.map(([k, , w]) => [k, w])),
     stock: copy(D.STOCK), pos: { ...copy(D.POS), p1: { ...copy(D.POS.p1), eta: plusDays(24) }, p2: { ...copy(D.POS.p2), eta: plusDays(45) } }, orders: D.ORDERS, ref: "2026-12-29", limits: { pack: 1, hand: 1, transit: 5 }, issues: {}, projects: copy(D.PROJECTS), experiments: copy(D.EXPERIMENTS),
-    feedback: [], decisions: {}, plan: { lines: { powder: 2, race: 1 }, orders: 12 }, ab: { av: 5000, aj: 100, bv: 5000, bj: 135, revenue: 0 }, tactics: copy(root.Strategy.TACTICS), kpi: "members", goals: Object.fromEntries(Object.entries(root.Strategy.KPIS).map(([k, v]) => [k, v.goal])), months: 24, own: {}, fix: Object.fromEntries(Object.entries(root.Strategy.FIXES).map(([k, f]) => [k, { up: f.up, run: f.run }])), life: {}, runs: [], hand: null, pilotAI: null, reactions: copy(C.REACTIONS), path: { joined: 1000, first: 640, second: 410, active: 300, renewed: null }, log: [] });
+    feedback: [], decisions: {}, plan: { lines: { powder: 2, race: 1 }, orders: 12 }, ab: { av: 5000, aj: 100, bv: 5000, bj: 135, revenue: 0 }, tactics: copy(root.Strategy.TACTICS), kpi: "members", goals: Object.fromEntries(Object.entries(root.Strategy.KPIS).map(([k, v]) => [k, v.goal])), months: 24, own: {}, fix: Object.fromEntries(Object.entries(root.Strategy.FIXES).map(([k, f]) => [k, { up: f.up, run: f.run }])), life: {}, launch: {}, tests: Object.fromEntries(Object.entries(root.Model.TESTS).map(([k, t]) => [k, { budget: t.budget, weeks: t.weeks, got: null }])), finds: [], from: {}, race: {}, road: { a: 24, b: 36 }, runs: [], hand: null, pilotAI: null, reactions: copy(C.REACTIONS), path: { joined: 1000, first: 640, second: 410, active: 300, renewed: null }, log: [] });
   const plain = (x) => x && typeof x === "object" && !Array.isArray(x);
   /** Accept saved or imported work, but only in the shape this tool expects. */
   function adopt(raw) {
     const s = seed();
     if (!plain(raw) || raw.v !== 4) return null;
-    Object.keys(s).forEach((k) => { if (raw[k] === undefined || typeof raw[k] !== typeof s[k] || Array.isArray(raw[k]) !== Array.isArray(s[k])) return; s[k] = plain(s[k]) && ["A", "weights", "limits", "plan", "ab", "reactions", "path", "goals", "fix"].includes(k) ? { ...s[k], ...raw[k] } : raw[k]; });
+    Object.keys(s).forEach((k) => { if (raw[k] === undefined || typeof raw[k] !== typeof s[k] || Array.isArray(raw[k]) !== Array.isArray(s[k])) return; s[k] = plain(s[k]) && ["A", "weights", "limits", "plan", "ab", "reactions", "path", "goals", "fix", "tests", "road"].includes(k) ? { ...s[k], ...raw[k] } : raw[k]; });
     const fill = (set, blank) => Object.entries(set).forEach(([id, r]) => { if (!plain(r) || !/^[a-z0-9]+$/i.test(id)) delete set[id]; else set[id] = { ...blank(r), id }; });
     fill(s.products, (r) => { const b = { units: 1, yearly: 12, weight: 1, shelfMonths: 12, name: "Untitled", pack: "pack", unit: "unit", art: "bar", judge: {}, spec: "", needs: "", note: "", launch: "", ...D.blankProduct({}), ...r }; b.judge = { demand: 0.5, simple: 0.5, rules: 0.5, retention: 0.5, ...(plain(r.judge) ? r.judge : {}) }; b.docs = plain(r.docs) ? r.docs : {}; b.want = plain(r.want) ? r.want : {}; return b; });
     fill(s.quotes, (r) => D.blankQuote(r)); fill(s.projects, (r) => D.blankProject(r)); fill(s.experiments, (r) => D.blankExperiment(r)); ["suppliers", "stock", "pos"].forEach((k) => fill(s[k], (r) => r));
@@ -31,6 +31,9 @@
     Object.entries(root.Strategy.TACTICS).forEach(([k, t]) => { if (!s.tactics[k]) s.tactics[k] = copy(t); });
     Object.entries(D.SUPPLIERS).forEach(([k, r]) => { if (!s.suppliers[k]) s.suppliers[k] = copy(r); else if (k === "s3") s.suppliers[k] = { ...s.suppliers[k], place: r.place, certs: r.certs, lead: r.lead, ask: r.ask }; });
     Object.entries(root.Strategy.FIXES).forEach(([k, f]) => { if (!plain(s.fix[k])) s.fix[k] = { up: f.up, run: f.run }; });
+    Object.keys(s.tests).forEach((k) => { if (!root.Model.TESTS[k] || !plain(s.tests[k])) delete s.tests[k]; }); Object.entries(root.Model.TESTS).forEach(([k, t]) => { s.tests[k] = { budget: t.budget, weeks: t.weeks, got: null, ...(s.tests[k] || {}) }; });
+    Object.keys(s.launch).forEach((k) => { if (!s.products[k] || !plain(s.launch[k])) delete s.launch[k]; }); s.finds = s.finds.filter((x) => plain(x) && root.Strategy.CATS.some((c) => c.k === x.cat) && Number(x.price) > 0 && Number(x.weight) > 0 && Number(x.yearly) > 0 && /^https:\/\//.test(x.url || "")).slice(0, 12);
+    ["a", "b"].forEach((k) => { s.road[k] = Math.max(3, Math.min(60, Math.round(Number(s.road[k])) || 24)); });
     s.A.today = today();
     return s;
   }

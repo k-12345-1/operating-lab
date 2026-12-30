@@ -5,7 +5,7 @@ const $ = (i) => document.getElementById(i), all = (q, r) => [...(r || document)
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const usd = (x, d = 2) => (x === null || x === undefined || !Number.isFinite(x) ? "Not known" : (x < 0 ? "-$" : "$") + Math.abs(x).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }));
 const whole = (x) => (Number.isFinite(x) ? Math.round(x).toLocaleString("en-US") : "Not known"), pct = (x, d = 0) => (Number.isFinite(x) ? (x * 100).toFixed(d) + "%" : "Not known");
-const short = (v) => { if (!Number.isFinite(v)) return "Not known"; const a = Math.abs(v), s = v < 0 ? "-$" : "$"; return a >= 1e6 ? s + (a / 1e6).toFixed(1) + "M" : a >= 1e4 ? s + whole(a / 1e3) + "K" : s + whole(a); };
+const short = (v) => { if (!Number.isFinite(v)) return "Not known"; const a = Math.abs(v), s = v < 0 ? "-$" : "$"; return a >= 1e6 ? s + Number((a / 1e6).toFixed(1)) + "M" : a >= 1e4 ? s + whole(a / 1e3) + "K" : s + whole(a); };
 const day = (iso) => { const n = Core.toDay(iso); return n === null ? "No date" : new Date(n * 864e5).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }); };
 const safeUrl = (u) => (/^https:\/\//.test(u || "") ? u : "");
 const link = (u, t) => (safeUrl(u) ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>` : esc(t));

@@ -97,7 +97,7 @@
   const FIXES = {
     shift: { area: "warehouse", name: "Add a shift", up: 10000, run: 25000, ready: "1 month", gives: 1, most: 2 },
     outside: { area: "warehouse", name: "Use an outside warehouse", up: 15000, run: 3.5, per: "an order", ready: "2 months", all: true },
-    build: { area: "warehouse", name: "Move to a bigger site", up: 500000, run: 40000, ready: "9 months", gives: 3, most: 20 },
+    build: { area: "warehouse", name: "Open a bigger site", up: 500000, run: 40000, ready: "9 months", gives: 3, most: 20 },
     robot: { area: "warehouse", name: "Automate packing", up: 250000, run: 5000, ready: "6 months", gives: 0.5, most: 1 },
     status: { area: "customers", name: "Automate order status", up: 20000, run: 1000, ready: "2 months", cuts: 0.3 },
     cause: { area: "customers", name: "Fix the top cause", up: 15000, run: 0, ready: "3 months", cuts: 0.2 },
@@ -122,20 +122,21 @@
     const ok = L.filter((f) => f.enough).sort((a, b) => (area === "logistics" ? a.rank - b.rank : a.year - b.year)); if (ok[0]) ok[0].best = true;
     return L;
   }
-  /** The cheapest mix of fixes that covers one area. Tries every combination, because two small fixes can beat one big one. */
-  function bestMix(area, s, x, set) {
-    const F = Object.entries(FIXES).filter(([, f]) => f.area === area && !f.saves).sort((a, b) => !!a[1].all - !!b[1].all), cap = { warehouse: x.shipCapacity, customers: x.supportCapacity, products: x.makerPacks }[area]; if (!F.length) return null;
+  const months = (f) => parseInt(f.ready, 10) || 0;
+  /** The cheapest mix of fixes that covers one area. Tries every combination, because two small fixes can beat one big one.
+      only limits it to some fixes, and by drops any that would not be ready in that many months. Null means nothing is needed, or nothing is enough. */
+  function bestMix(area, s, x, set, only, by = Infinity) {
+    const F = Object.entries(FIXES).filter(([k, f]) => f.area === area && !f.saves && (!only || only.includes(k)) && months(f) <= by).sort((a, b) => !!a[1].all - !!b[1].all), cap = { warehouse: x.shipCapacity, customers: x.supportCapacity, products: x.makerPacks }[area]; if (!F.length) return null;
     const load = { warehouse: s.peak, customers: s.contacts, products: s.packs }[area]; if (!(load > cap)) return null;
-    let best = null; const cost = (k, f) => num(set[k]?.run ?? f.run) * 12 + num(set[k]?.up ?? f.up) / 3;
+    let best = null; const up = (k, f) => num(set[k]?.up ?? f.up), run = (k, f) => num(set[k]?.run ?? f.run);
     const walk = (i, room, less, year, use) => {
       const short = load * (1 - less) - room;
       if (short <= 1e-9) { if (!best || year < best.year) best = { year, use }; return; }
       if (i === F.length || (best && year >= best.year)) return;
       const [k, f] = F[i], name = f.name;
-      if (f.all) { const over = Math.max(0, s.perDay - room) * 365 || short * 50, y = year + over * num(set[k]?.run ?? f.run) + num(set[k]?.up ?? f.up) / 3; if (!best || y < best.year) best = { year: y, use: [...use, { k, name, n: 1 }] }; }
-      const top = f.cuts ? 1 : f.all ? 0 : Math.min(f.most, Math.max(0, Math.ceil(short / (cap * f.gives))));
-      const few = f.most > 20 ? Math.max(0, top - 3) : 0;
-      for (let n = top; n >= few; n--) walk(i + 1, room + (f.gives ? n * f.gives * cap : 0), less + (f.cuts ? n * f.cuts : 0), year + n * cost(k, f), n ? [...use, { k, name, n }] : use);
+      if (f.all) { const a = (Math.max(0, s.perDay - room) * 365 || short * 50) * run(k, f), y = year + a + up(k, f) / 3; if (!best || y < best.year) best = { year: y, use: [...use, { k, name, n: 1, up: up(k, f), run: a / 12 }] }; }
+      const top = f.cuts ? 1 : f.all ? 0 : Math.min(f.most, Math.max(0, Math.ceil(short / (cap * f.gives)))), few = f.most > 20 ? Math.max(0, top - 3) : 0;
+      for (let n = top; n >= few; n--) walk(i + 1, room + (f.gives ? n * f.gives * cap : 0), less + (f.cuts ? n * f.cuts : 0), year + n * (run(k, f) * 12 + up(k, f) / 3), n ? [...use, { k, name, n, up: n * up(k, f), run: n * run(k, f) }] : use);
       if (few) walk(i + 1, room, less, year, use);
     };
     walk(0, cap, 0, 0, []); return best;
@@ -174,5 +175,5 @@
   const order = (list, by) => list.map((o) => ({ ...o, score: score(o) })).sort((a, b) => (WEIGHT[by] ? b[by] - a[by] : 0) || b.score - a.score);
   /** Act when the evidence is at least fair. Everything else gets looked into first. */
   const ready = (o) => o.sure >= 3;
-  return { scale, limits, breakEven, LEAD, timeline, TACTICS, FITS, fitting, KINDS, newGoal, ownPlan, cash, payback, FIXES, fixes, bestMix, CATS, categories, project, KPIS, plan, rateImpact, rateCost, WEIGHT, score, order, ready };
+  return { scale, limits, breakEven, LEAD, timeline, TACTICS, FITS, fitting, KINDS, newGoal, ownPlan, cash, payback, FIXES, fixes, bestMix, months, CATS, categories, project, KPIS, plan, rateImpact, rateCost, WEIGHT, score, order, ready };
 });
