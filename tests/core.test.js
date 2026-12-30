@@ -111,3 +111,10 @@ test("the harder set stays locked", () => {
   const P = require("../pilot.js"), r = P.fromRules(C, P.HARD_QUOTES, P.HARD_MESSAGES), q = P.scoreQuotes(r.quotes, null, P.HARD_QUOTES), m = P.scoreMessages(r.messages, P.HARD_MESSAGES, r.person), pick = (o, k) => Object.fromEntries(k.map((x) => [x, o[x]]));
   assert.deepEqual(pick(q, ["right", "blank", "wrong", "total"]), P.HARD_FIRST.quotes); assert.deepEqual(pick(m, ["right", "total", "safetyFound", "safety", "safetySeen", "toPerson"]), P.HARD_FIRST.messages);
 });
+
+test("a product life cycle adds up", () => {
+  const o = { members: 5000, joins: 0, peak: 0.2, ramp: 6, hold: 12, fade: 0.1, packs: 1, cost: 10, saving: 5, first: 1500, batch: 1500, lead: 2, deposit: 0.3, launchCost: 4000 }, r = C.lifecycle(o, 36);
+  assert.deepEqual(r.stages.map((s) => s.name), ["Launch", "Growth", "Mature", "Decline"]); assert.equal(r.stages[0].from, 1); r.stages.forEach((s, i) => i && assert.equal(s.from, r.stages[i - 1].to + 1)); assert.equal(r.stages[3].to, 36);
+  near(r.bought, r.sold + r.left); near(r.end, -4000 - r.left * 10); near(r.rows[8].want, 1000); assert.ok(r.rows[35].want < r.rows[17].want); r.rows.forEach((x) => assert.ok(x.stock >= -1e-9)); near(r.saved, r.sold * 5); assert.ok(r.low <= -19000);
+  assert.ok(C.lifecycle({ ...o, fade: 0, hold: 40 }, 36).retire === null); assert.ok(C.lifecycle({ ...o, first: 100 }, 36).missed > r.missed);
+});
