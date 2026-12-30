@@ -3,7 +3,7 @@ const test = require("node:test"), assert = require("node:assert/strict");
 const C = require("../core.js");
 const near = (a, b, d = 0.01) => assert.ok(Math.abs(a - b) <= d, `${a} is not close to ${b}`);
 const A = { today: "2026-12-29", maxAge: 60, belowClub: 0.15, belowBrand: 0.4, handling: 0.1, fulfillPerPack: 3, intent: 0.3, deposit: 0.3, downside: 0.5, usableShelf: 0.7, postRates: [8.74, 13.48, 16.76], postDiscount: 0, freeShip: 50, shipFee: 7.49, shipFeeShake: 9.99, pickOrder: 1.5, pickItem: 0.5, payFixed: 0.3, payRate: 0.029, service: 6, refund: 0.08, cac: 50, renew: 0.7, renewFee: 149, foundingFee: 49, standardFee: 99, foundingLeft: 1500, joins: 1000, overhead: null, demandVar: 0.3, serviceZ: 1.65, maxCoverDays: 120, maxCoverMonths: 4, contactsPer100: 5, shipCapacity: 500, supportCapacity: 60 };
-const P = () => ({ units: 30, yearly: 365, weight: 1.6, shelfMonths: 24, estCost: 8.82, costBasis: "estimate", judge: { demand: 0.6, simple: 0.7, rules: 0.5 }, launch: "2027-06-01", want: { asked: 100, yes: 60 }, docs: Object.fromEntries(Object.keys(C.DOCS).map((k) => [k, { ref: "file-" + k, by: "Sam", on: "2026-12-20", pass: true }])), club: { price: 29.99, units: 34, date: "2026-12-20", matched: true }, promo: { price: 22.99, units: 34, date: "2026-12-20" }, brand: { price: 1.14, units: 1, date: "2026-12-20", matched: true } });
+const P = () => ({ units: 30, yearly: 365, weight: 1.6, shelfMonths: 24, estCost: 8.82, costBasis: "estimate", judge: { demand: 0.6, simple: 0.7, rules: 0.5 }, launch: "2027-06-01", want: { asked: 100, yes: 60, held: 600 }, docs: Object.fromEntries(Object.keys(C.DOCS).map((k) => [k, { ref: "file-" + k, by: "Sam", on: "2026-12-20", pass: true }])), club: { price: 29.99, units: 34, date: "2026-12-20", matched: true }, promo: { price: 22.99, units: 34, date: "2026-12-20" }, brand: { price: 1.14, units: 1, date: "2026-12-20", matched: true } });
 const Q = () => ({ id: "q1", price: 9, moq: 1500, packaging: "yes", terms: "delivered", deposit: 50, lead: 10, testing: 600, fx: 1, verified: true, example: false });
 const ctx = { A, demand: 600 };
 
@@ -92,4 +92,22 @@ test("reactions change several things at once", () => { const L = [{ price: 28, 
 test("cash plan counts stock payments", () => { const r = C.cashPlan([{ contribution: 100 }, { contribution: 100 }], [{ id: "a", free: 100, monthly: 10, cost: 2, leadDays: 30 }], [{ item: "a", status: "On order", qty: 50, eta: "2027-01-05" }], A, 2); near(r.rows[0].stock, 70); near(r.rows[0].sold, 20); near(r.rows[0].net, 50); });
 test("a stale leading-brand price blocks approval too", () => { const p = P(); p.brand.date = "2026-06-01"; const s = C.approvalState(p, Q(), ctx); assert.equal(s.ready, false); assert.equal(s.gates.find((g) => g.k === "brand").ok, false); });
 test("a note is not proof of quality", () => { const p = P(); p.docs.coa = { ref: "looks fine" }; assert.equal(C.approvalState(p, Q(), ctx).ready, false); p.docs.coa = { ref: "f", by: "S", on: "2026-12-01", pass: false }; assert.equal(C.docState(p, "quality").ok, false); });
-test("no votes means weak demand", () => { assert.equal(C.demandEvidence({}, A).ok, false); assert.equal(C.demandEvidence({ want: { asked: 10, yes: 10 } }, A).ok, false); assert.ok(C.demandEvidence({ want: { asked: 40, yes: 20 } }, A).ok); near(C.demandEvidence({ want: { asked: 40, yes: 20 } }, A).share, 0.15); });
+test("asking is not the same as demand", () => {
+  const d = (want, moq) => C.demandEvidence({ want }, A, moq);
+  assert.equal(d({}).ok, false); assert.equal(d({ asked: 30, yes: 0 }).ok, false); assert.equal(d({ asked: 30, yes: 0 }).against, true); assert.equal(d({ asked: 30, yes: 0 }).level, 0);
+  assert.equal(d({ seen: 200, signed: 0 }).ok, false); assert.equal(d({ seen: 200, signed: 0 }).against, true);
+  assert.equal(d({ asked: 100, yes: 90 }).ok, false); assert.equal(d({ asked: 100, yes: 90 }).likes, true);
+  assert.ok(d({ held: 30 }).ok); assert.equal(d({ held: 30 }, 1500).ok, false); assert.ok(d({ held: 150 }, 1500).ok);
+  assert.equal(d({ seen: 200, signed: 8 }).ok, false); assert.ok(d({ seen: 400, signed: 30 }).ok); near(d({ asked: 40, yes: 20 }).share, 0.15);
+});
+test("one set of members drives fees and stock", () => {
+  const box = C.basket([{ price: 23.46, club: 28.52, weight: 2, qty: 2 }], A), items = [{ id: "a", free: 9000, monthly: 1000, cost: 5, leadDays: 30 }], X = { ...A, joins: 0, foundingLeft: 0, renew: 1 }, r = C.jointPlan(box, items, [], 5000, X, 12);
+  near(r.end, 5000); near(r.perMember, 0.2); near(r.orders, 1.2); near(r.rows[0].wanted, 1000); r.rows.forEach((x) => near(x.packs + x.missed, x.wanted));
+  const g = C.jointPlan(box, items, [], 5000, { ...X, joins: 500 }, 12); assert.ok(g.end > 5000); near(g.rows[11].wanted / g.rows[11].members, 0.2);
+  assert.ok(C.jointPlan(box, items, [], 5000, { ...X, renew: 0 }, 12).end < 1);
+});
+test("anything unclear goes to a person", () => { ["My toddler ate some", "asdf qwer", "I broke out in hives"].forEach((m) => assert.equal(C.triage(m).person, true)); assert.equal(C.triage("Where is my tracking number?").person, false); });
+test("the harder set stays locked", () => {
+  const P = require("../pilot.js"), r = P.fromRules(C, P.HARD_QUOTES, P.HARD_MESSAGES), q = P.scoreQuotes(r.quotes, null, P.HARD_QUOTES), m = P.scoreMessages(r.messages, P.HARD_MESSAGES, r.person), pick = (o, k) => Object.fromEntries(k.map((x) => [x, o[x]]));
+  assert.deepEqual(pick(q, ["right", "blank", "wrong", "total"]), P.HARD_FIRST.quotes); assert.deepEqual(pick(m, ["right", "total", "safetyFound", "safety", "safetySeen", "toPerson"]), P.HARD_FIRST.messages);
+});
