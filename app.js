@@ -39,7 +39,7 @@ function stepDemand(p) {
 }
 function drawSourcing() {
   const at = $("chips")?.scrollTop || 0;
-  $("v-sourcing").innerHTML = `${top1("Market", { products: "Pick a product to see the most Aonic can pay for it, and what still has to be proven.", cats: "Specific products to look into next, ranked by what members save after shipping.", ai: "One sourcing job done with AI, and how well it did." }[UI.mk])}<div class="tabs"><div class="seg" role="group" aria-label="View">${[["products", "Products"], ["cats", "New categories"], ["ai", "AI sourcing"]].map(([k, l]) => `<button data-act="mk" data-id="${k}" id="mk-${k}" aria-pressed="${UI.mk === k}">${l}</button>`).join("")}</div></div>${{ products: productCheck, cats: catView, ai: aiView }[UI.mk]()}`; if (UI.mk === "cats") catDraw(); if ($("chips")) $("chips").scrollTop = at;
+  $("v-sourcing").innerHTML = `${top1("Market", { products: "Pick a product to see the most Aonic can pay for it, and what still has to be proven.", cats: "Specific products to look into next, ranked by what members save after shipping.", ai: "One sourcing job done with AI, and how well it did." }[UI.mk])}<div class="tabs"><div class="seg" role="group" aria-label="View">${[["products", "Products"], ["cats", "New categories"], ["ai", "AI sourcing"]].map(([k, l]) => `<button data-act="mk" data-id="${k}" id="mk-${k}" aria-pressed="${UI.mk === k}">${l}</button>`).join("")}</div></div>${{ products: productCheck, cats: catView, ai: aiView }[UI.mk]()}`; if (UI.mk === "cats") catDraw(); if (UI.mk === "products") launchDraw(); if ($("chips")) $("chips").scrollTop = at;
 }
 /* The full evaluation, inside the same widget. */
 function evaluate() {
@@ -102,7 +102,7 @@ function live(t, done) {
   let v = Math.max(d.min === undefined ? -1e12 : Number(d.min), Math.min(d.max === undefined ? 1e12 : Number(d.max), raw)); if (t.id === "sz" || d.live === "months" || /^road|weeks$/.test(d.live)) v = Math.round(v); if (done) t.value = shown(v);
   if (t.id === "sz") { UI.size = v; return opsDraw(); }
   setPath(t.dataset.live, v / (Number(t.dataset.k) || 1)); Store.save();
-  if (UI.view === "home") roadDraw(); if (UI.view === "sourcing" && UI.mk === "cats") catDraw(); if (UI.view === "growth") growthDraw(); if (UI.view === "operations") opsDraw(); if (UI.view === "finance") finDraw();
+  if (UI.view === "home") roadDraw(); if (UI.view === "sourcing") { if (UI.mk === "cats") catDraw(); if (UI.mk === "products") launchDraw(); } if (UI.view === "growth") growthDraw(); if (UI.view === "operations") opsDraw(); if (UI.view === "finance") finDraw();
 }
 
 /* ================= the sourcing agent, inside the Suppliers step ================= */
@@ -140,7 +140,7 @@ const addTactic = (title) => { const id = Store.newId("t"), g = own(); if (g) g.
 const findRun = (id) => Store.S.runs.find((x) => x.id === id) || window.RECORDED;
 const ACT = {
   jump(d) { go(d.view); }, usemix() { const x = Store.perMember(), k = UI.area, s = Strategy.scale(UI.size, x), want = k === "logistics" ? Strategy.fixes(k, s, x, Store.S.fix).filter((f) => f.best).map((f) => f.k) : (mixNow(k, x)?.use || []).map((u) => u.k); Object.entries(Strategy.FIXES).forEach(([id, f]) => { if (f.area === k) Store.S.fix[id].on = want.includes(id); }); commit(); toast("Added to the plan. Finance and Home are updated."); },
-  launch(d) { const L = Store.S.launch, on = !L[d.id]?.on; L[d.id] = { renew: 0, ...L[d.id], on }; commit(); toast(on ? "Added to the plan. Finance and Home are updated." : "Removed from the plan."); },
+  launch(d) { const L = Store.S.launch, on = !L[d.id]?.on; L[d.id] = { renew: 0, joins: 0, cut: 0, wait: 4, ...L[d.id], on }; commit(); toast(on ? "Added to the plan. Finance and Home are updated." : "Removed from the plan."); },
   offtac(d) { Store.S.tactics[d.id].on = false; commit(); toast("Turned off. Finance and Home are updated."); },
   usetest(d) { const q = testOf(d.id), S = Store.S; if (q.res === null) return; if (d.id === "ads") S.A.cac = Math.max(1, q.res); else if (q.low) S.tactics[d.id].cost = q.res; else S.tactics[d.id][q.set] = q.res; commit(); toast("The plan now uses your result."); },
   fcat(d) { UI.fcat = d.id; draw(); $("fc-" + d.id)?.focus({ preventScroll: true }); }, find(d) { UI.find = d.id; catDraw(); $("fd-" + d.id)?.focus({ preventScroll: true }); },

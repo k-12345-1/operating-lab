@@ -176,3 +176,5 @@ td.now{background:#f4f6ff;padding-left:12px}#sct td,#sct th{width:28%}#sct td:fi
 @media(max-width:560px){.tst .nfs{grid-template-columns:repeat(2,minmax(0,1fr))}.res{grid-template-columns:minmax(0,1fr)}.rl2>div{grid-template-columns:88px minmax(0,1fr)}.t3 th,.t3 td{font-size:14.5px;padding-right:6px}}
 .whn{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.finds .pillx{white-space:normal}.fcl2 details{margin-top:22px}.tst div.nf{color:var(--mut);font-size:14.5px}.tst .pm{color:var(--ink)}
 #race>h2:first-child{margin-top:34px}
+.lsay{font-size:17px;margin-top:18px;background:#f4f6ff;border-radius:14px;padding:14px 16px}.lsay .no{color:#b3263f}.lnch .nfs{grid-template-columns:repeat(4,minmax(0,1fr))}.fing .sm b{color:var(--ink);font-weight:600}
+@media(max-width:900px){.lnch .nfs{grid-template-columns:repeat(2,minmax(0,1fr))}}

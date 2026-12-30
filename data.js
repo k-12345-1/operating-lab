@@ -134,7 +134,7 @@
   const exp = (o) => ({ audience: "New members", owner: "", cost: "Not estimated", addMembers: 0, include: false, result: "", decision: "", status: "Idea", ...o });
   const EXPERIMENTS = {};
   /* Specific products in the four new categories. Prices were seen on these pages. Weights marked est, and how often a home buys, are my estimates. */
-  const f = (id, cat, name, pack, price, weight, yearly, url, seen, why, check, est) => ({ id, cat, name, pack, price, weight, yearly, url, seen, why, check, est });
+  const f = (id, cat, name, pack, price, weight, yearly, url, seen, why, check, est) => ({ id, cat, name, pack, price, weight, yearly, url, seen, why, check, est, pull: { coffee: 2, spf: 2, serum: 1, blades: 1, chews: 1, oil: 1 }[id] || 0 });
   const FINDS = [
     f("serum", "care", "Vitamin C serum", "1 oz bottle", 39.99, 0.3, 5, "https://www.costco.com/perricone-md-vitamin-c-ester-brightening-serum,-1-fl-oz.product.100463996.html", "Costco price for Perricone MD, date not shown", "It is light, used daily, and priced high for its weight.", "Whether members trust a new skin care brand, and how long the formula stays stable.", 1),
     f("heads", "care", "Toothbrush heads", "pack of 10", 54.99, 0.32, 0.8, "https://www.costco.com/oral-b-cross-action-replacement-electric-toothbrush-heads%2C-10-count.product.4000116309.html", "Costco regular price for Oral-B, on sale for $43.99 until January 18, 2027", "They are tiny, and everyone replaces them.", "Patents, and which handles a new head would fit.", 0),

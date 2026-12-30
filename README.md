@@ -78,11 +78,11 @@ Two AI reads agreeing is not proof, so results are marked "AI cross-checked, pen
 
 Every page reads and changes one model, in `model.js`.
 
-- **Market** adds a product: first order, extra postage, and any renewal lift.
-- **Operations** adds a fix: set-up cost, running cost, and room. A fix that would be ready too late is left out.
+- **Market** adds a product: first order, extra postage, new members it brings, longer stays, and cheaper sign-ups. It does nothing until it is on sale.
+- **Operations** adds a fix: set-up cost, running cost, and room. It is paid for when it starts and adds room only when it is ready.
 - **Growth** adds members and spending. Each tactic has a small test with a budget, a deadline, a pass mark, and a result. A result can replace the guess in the plan.
 - **Finance** shows the cash all of that needs, in a cautious, expected, and hopeful version.
-- **Home** works out the decisions from the same model, plus the path from today to 100,000 and then one million members.
+- **Home** works out the decisions from the same model, plus the path from today to 100,000 and then one million members. The path runs on the same model, with the chosen tactics, products, and fixes. Where something is not chosen, it assumes my suggestion.
 
 ## Real data
 
@@ -94,7 +94,7 @@ Store prices come from public pages. How often a home buys, and most weights, ar
 
 ## Does it save time?
 
-Not known. Market, under AI sourcing, times a person on five supplier emails and scores the answers. With AI on, it times Claude on the same five.
+Not known yet. In its first live run, Claude read five supplier emails in about 2 seconds and got 27 of 30 terms right, so 3 needed correcting. No person has done the same five, so no saving is claimed. Market, under AI sourcing, times and scores a person on them.
 
 ## Limits
 

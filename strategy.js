@@ -58,6 +58,7 @@
   function timeline(b, tactics, months = 60) {
     return limits(b).map((l) => { const path = project(b, tactics, months).path, m = path.findIndex((n) => n >= l.at); return { ...l, month: m < 0 ? null : m, start: m < 0 ? null : m - LEAD[l.k] }; });
   }
+  /* b.at(month) can add things that start later: joins, points of renewal, a cut in the cost to win a member, and paid joins bought at that cost. */
   /** Month by month members, by join month. Nobody leaves before a renewal date. The tactics that are switched on. extra adds joins a month, to solve for a gap. */
   function project(b, tactics, months, extra = 0) {
     const T = Object.entries(tactics).filter(([, t]) => t.on), get = (k) => (T.find(([id]) => id === k) || [])[1];
@@ -66,11 +67,11 @@
     let m = b.members, spend = 0; const path = [m], rows = [], due = Array.from({ length: months + 13 }, () => []);
     for (let i = 0; i < 12; i++) due[i].push({ n: b.members / 12, first: true });
     for (let i = 0; i < months; i++) {
-      const fromP = p ? num(p.count) * num(p.each) : 0, cac = b.cac * Math.pow(1 + num(b.cacRise), Math.log2(Math.max(1, m / Math.max(1, b.members)))), fromA = a && cac > 0 ? num(a.budget) / cac : 0, fromR = r ? (m * num(r.per100)) / 1200 : 0;
-      const cost = (p ? fromP * num(p.cost) : 0) + (a ? num(a.budget) : 0) + (r ? fromR * num(r.cost) : 0) + (s ? ((m * b.orders) / 12) * num(s.small) * b.shipFee : 0) + (c ? (m * num(c.cost)) / 12 : 0);
+      const z = b.at ? b.at(i + 1) : {}; const fromP = p ? num(p.count) * num(p.each) : 0, cac = b.cac * (1 - num(z.cut)) * Math.pow(1 + num(b.cacRise), Math.log2(Math.max(1, m / Math.max(1, b.members)))), fromA = a && cac > 0 ? num(a.budget) / cac : 0, fromR = r ? (m * num(r.per100)) / 1200 : 0;
+      const cost = (p ? fromP * num(p.cost) : 0) + (a ? num(a.budget) : 0) + (r ? fromR * num(r.cost) : 0) + (s ? ((m * b.orders) / 12) * num(s.small) * b.shipFee : 0) + (c ? (m * num(c.cost)) / 12 : 0) + num(z.paid) * cac;
       spend += cost;
-      const signed = b.joins * (1 + lift) + fromP + fromA + fromR + own + extra, joined = signed * (1 - num(b.refund)); let left = 0, back = 0;
-      due[i].forEach((d) => { const stay = d.n * (d.first ? renew : again); left += d.n - stay; back += stay; if (i + 12 < due.length) due[i + 12].push({ n: stay, first: false }); });
+      const signed = b.joins * (1 + lift) + fromP + fromA + fromR + own + extra + num(z.joins) + num(z.paid), joined = signed * (1 - num(b.refund)); let left = 0, back = 0;
+      due[i].forEach((d) => { const stay = d.n * clamp((d.first ? renew : again) + num(z.renew), 0, 0.98); left += d.n - stay; back += stay; if (i + 12 < due.length) due[i + 12].push({ n: stay, first: false }); });
       if (i + 12 < due.length) due[i + 12].push({ n: joined, first: true });
       const before = m; m = Math.max(0, m + joined - left); path.push(m); rows.push({ signed, joined, back, cost, members: m, grew: m - before });
     }
