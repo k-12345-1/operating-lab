@@ -11,13 +11,13 @@
   const seed = () => ({
     v: 4, A: { ...copy(D.ASSUME), today: today() }, products: copy(D.PRODUCTS), suppliers: copy(D.SUPPLIERS), quotes: copy(D.QUOTES), weights: Object.fromEntries(C.CRITERIA.map(([k, , w]) => [k, w])),
     stock: copy(D.STOCK), pos: { ...copy(D.POS), p1: { ...copy(D.POS.p1), eta: plusDays(24) }, p2: { ...copy(D.POS.p2), eta: plusDays(45) } }, orders: D.ORDERS, ref: "2026-12-29", limits: { pack: 1, hand: 1, transit: 5 }, issues: {}, projects: copy(D.PROJECTS), experiments: copy(D.EXPERIMENTS),
-    feedback: [], decisions: {}, plan: { lines: { powder: 2, race: 1 }, orders: 12 }, ab: { av: 5000, aj: 100, bv: 5000, bj: 135, revenue: 0 }, tactics: copy(root.Strategy.TACTICS), kpi: "members", goals: Object.fromEntries(Object.entries(root.Strategy.KPIS).map(([k, v]) => [k, v.goal])), months: 24, own: {}, life: {}, runs: [], hand: null, pilotAI: null, reactions: copy(C.REACTIONS), path: { joined: 1000, first: 640, second: 410, active: 300, renewed: null }, log: [] });
+    feedback: [], decisions: {}, plan: { lines: { powder: 2, race: 1 }, orders: 12 }, ab: { av: 5000, aj: 100, bv: 5000, bj: 135, revenue: 0 }, tactics: copy(root.Strategy.TACTICS), kpi: "members", goals: Object.fromEntries(Object.entries(root.Strategy.KPIS).map(([k, v]) => [k, v.goal])), months: 24, own: {}, fix: Object.fromEntries(Object.entries(root.Strategy.FIXES).map(([k, f]) => [k, { up: f.up, run: f.run }])), life: {}, runs: [], hand: null, pilotAI: null, reactions: copy(C.REACTIONS), path: { joined: 1000, first: 640, second: 410, active: 300, renewed: null }, log: [] });
   const plain = (x) => x && typeof x === "object" && !Array.isArray(x);
   /** Accept saved or imported work, but only in the shape this tool expects. */
   function adopt(raw) {
     const s = seed();
     if (!plain(raw) || raw.v !== 4) return null;
-    Object.keys(s).forEach((k) => { if (raw[k] === undefined || typeof raw[k] !== typeof s[k] || Array.isArray(raw[k]) !== Array.isArray(s[k])) return; s[k] = plain(s[k]) && ["A", "weights", "limits", "plan", "ab", "reactions", "path", "goals"].includes(k) ? { ...s[k], ...raw[k] } : raw[k]; });
+    Object.keys(s).forEach((k) => { if (raw[k] === undefined || typeof raw[k] !== typeof s[k] || Array.isArray(raw[k]) !== Array.isArray(s[k])) return; s[k] = plain(s[k]) && ["A", "weights", "limits", "plan", "ab", "reactions", "path", "goals", "fix"].includes(k) ? { ...s[k], ...raw[k] } : raw[k]; });
     const fill = (set, blank) => Object.entries(set).forEach(([id, r]) => { if (!plain(r) || !/^[a-z0-9]+$/i.test(id)) delete set[id]; else set[id] = { ...blank(r), id }; });
     fill(s.products, (r) => { const b = { units: 1, yearly: 12, weight: 1, shelfMonths: 12, name: "Untitled", pack: "pack", unit: "unit", art: "bar", judge: {}, spec: "", needs: "", note: "", launch: "", ...D.blankProduct({}), ...r }; b.judge = { demand: 0.5, simple: 0.5, rules: 0.5, retention: 0.5, ...(plain(r.judge) ? r.judge : {}) }; b.docs = plain(r.docs) ? r.docs : {}; b.want = plain(r.want) ? r.want : {}; return b; });
     fill(s.quotes, (r) => D.blankQuote(r)); fill(s.projects, (r) => D.blankProject(r)); fill(s.experiments, (r) => D.blankExperiment(r)); ["suppliers", "stock", "pos"].forEach((k) => fill(s[k], (r) => r));
@@ -30,6 +30,7 @@
     Object.entries(s.tactics).forEach(([k, t]) => { if (!plain(t) || !/^[a-z0-9]+$/i.test(k)) delete s.tactics[k]; else s.tactics[k] = { title: "Untitled", on: false, ...(root.Strategy.TACTICS[k] || {}), ...t }; });
     Object.entries(root.Strategy.TACTICS).forEach(([k, t]) => { if (!s.tactics[k]) s.tactics[k] = copy(t); });
     Object.entries(D.SUPPLIERS).forEach(([k, r]) => { if (!s.suppliers[k]) s.suppliers[k] = copy(r); else if (k === "s3") s.suppliers[k] = { ...s.suppliers[k], place: r.place, certs: r.certs, lead: r.lead, ask: r.ask }; });
+    Object.entries(root.Strategy.FIXES).forEach(([k, f]) => { if (!plain(s.fix[k])) s.fix[k] = { up: f.up, run: f.run }; });
     s.A.today = today();
     return s;
   }
@@ -86,7 +87,7 @@
   /** The cash plan, with one set of members behind both the fees and the packs sold. */
   const cashView = () => C.jointPlan(planBox(), stockView().map((r) => ({ id: r.s.id, free: r.free, monthly: r.monthly, cost: r.s.cost, leadDays: r.s.leadDays })), list("pos"), active(), S.A, 12);
   /** One member's yearly pattern, shared by Home, Operations, Growth, and Finance. */
-  function perMember() { const A = S.A, b = planBox(), st = stockView(), n = C.sum(st.map((r) => r.monthly)), packs = (A.orders * b.n) / 12, packCost = n ? C.sum(st.map((r) => r.monthly * (r.s.cost || 0))) / n : 0; return { packs, packCost, stockCost: packs * packCost, postage: b.postage, net: b.net, members: active(), maxCover: A.maxCoverMonths, ...Object.fromEntries(["orders", "service", "renewFee", "shipFee", "contactsPer100", "shipCapacity", "supportCapacity", "makerPacks", "coverMonths", "joins", "renew", "cac", "peak", "fixed", "cacRise", "renewLater", "products", "minRun"].map((k) => [k, A[k]])) }; }
+  function perMember() { const A = S.A, b = planBox(), st = stockView(), n = C.sum(st.map((r) => r.monthly)), packs = (A.orders * b.n) / 12, packCost = n ? C.sum(st.map((r) => r.monthly * (r.s.cost || 0))) / n : 0; return { packs, packCost, stockCost: packs * packCost, postage: b.postage, net: b.net, members: active(), maxCover: A.maxCoverMonths, ...Object.fromEntries(["orders", "service", "renewFee", "shipFee", "contactsPer100", "shipCapacity", "supportCapacity", "makerPacks", "coverMonths", "joins", "renew", "cac", "peak", "fixed", "cacRise", "renewLater", "products", "minRun", "refund", "foundingFee", "foundingLeft", "standardFee", "fixedStep"].map((k) => [k, A[k]])) }; }
   const orderView = () => { const r = C.readOrders(S.orders); return { ...r, ...C.findExceptions(r.orders, S.limits, C.toDay(S.ref) ?? C.toDay(S.A.today)) }; };
   function themes(filter) {
     const f = filter || {}, rows = D.REVIEWS.filter((r) => (!f.product || r.product === f.product) && (!f.months || r.months <= f.months) && (!f.stars || r.stars === f.stars));

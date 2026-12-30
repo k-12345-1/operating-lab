@@ -63,18 +63,92 @@
     const T = Object.entries(tactics).filter(([, t]) => t.on), get = (k) => (T.find(([id]) => id === k) || [])[1];
     const lift = T.reduce((s, [, t]) => s + num(t.lift), 0), points = T.reduce((s, [, t]) => s + num(t.points), 0), renew = clamp(b.renew + points, 0, 0.98), again = Math.max(renew, clamp(b.renewLater + points, 0, 0.98));
     const p = get("partners"), a = get("ads"), r = get("refer"), s = get("ship"), c = get("checkin"), own = T.reduce((n, [, t]) => n + num(t.joins), 0), freq = T.reduce((n, [, t]) => n + num(t.freq), 0);
-    let m = b.members, spend = 0; const path = [m], due = Array.from({ length: months + 13 }, () => []);
+    let m = b.members, spend = 0; const path = [m], rows = [], due = Array.from({ length: months + 13 }, () => []);
     for (let i = 0; i < 12; i++) due[i].push({ n: b.members / 12, first: true });
     for (let i = 0; i < months; i++) {
       const fromP = p ? num(p.count) * num(p.each) : 0, cac = b.cac * Math.pow(1 + num(b.cacRise), Math.log2(Math.max(1, m / Math.max(1, b.members)))), fromA = a && cac > 0 ? num(a.budget) / cac : 0, fromR = r ? (m * num(r.per100)) / 1200 : 0;
-      spend += (p ? fromP * num(p.cost) : 0) + (a ? num(a.budget) : 0) + (r ? fromR * num(r.cost) : 0) + (s ? ((m * b.orders) / 12) * num(s.small) * b.shipFee : 0) + (c ? (m * num(c.cost)) / 12 : 0);
-      const joined = b.joins * (1 + lift) + fromP + fromA + fromR + own + extra; let left = 0;
-      due[i].forEach((d) => { const stay = d.n * (d.first ? renew : again); left += d.n - stay; if (i + 12 < due.length) due[i + 12].push({ n: stay, first: false }); });
+      const cost = (p ? fromP * num(p.cost) : 0) + (a ? num(a.budget) : 0) + (r ? fromR * num(r.cost) : 0) + (s ? ((m * b.orders) / 12) * num(s.small) * b.shipFee : 0) + (c ? (m * num(c.cost)) / 12 : 0);
+      spend += cost;
+      const signed = b.joins * (1 + lift) + fromP + fromA + fromR + own + extra, joined = signed * (1 - num(b.refund)); let left = 0, back = 0;
+      due[i].forEach((d) => { const stay = d.n * (d.first ? renew : again); left += d.n - stay; back += stay; if (i + 12 < due.length) due[i + 12].push({ n: stay, first: false }); });
       if (i + 12 < due.length) due[i + 12].push({ n: joined, first: true });
-      m = Math.max(0, m + joined - left); path.push(m);
+      const before = m; m = Math.max(0, m + joined - left); path.push(m); rows.push({ signed, joined, back, cost, members: m, grew: m - before });
     }
-    return { end: m, path, renew, spend, freq };
+    return { end: m, path, renew, spend, freq, rows };
   }
+  /** Cash from the growth plan, month by month: fees in, less refunds, tactics, shipping, support, fixed costs, and the stock to serve new members. */
+  function cash(b, tactics, months) {
+    const r = project(b, tactics, months); let left = num(b.foundingLeft), sum = 0; const path = [0];
+    r.rows.forEach((x) => {
+      const early = Math.min(left, x.signed); left -= early;
+      const fees = (early * b.foundingFee + (x.signed - early) * b.standardFee) * (1 - num(b.refund)) + x.back * b.renewFee, serve = (x.members * (b.orders * b.net * (1 + r.freq) - b.service)) / 12, fixed = b.fixed + (num(b.fixedStep) * Math.max(0, x.members - b.members)) / 10000;
+      sum += fees + serve - x.cost - fixed - Math.max(0, x.grew) * b.stockCost * b.coverMonths; path.push(sum);
+    });
+    const low = Math.min(...path), at = path.indexOf(low);
+    return { path, low, at, end: sum, turns: at < months ? at : null, members: r.end };
+  }
+  /** What one more member costs through a tactic, when that cost comes back, and what is left after two years. */
+  function payback(b, cost, members) {
+    if (!(members > 0)) return { each: null, when: "Not known", left: null };
+    const keep = 1 - num(b.refund), run = b.orders * b.net - b.service, y1 = b.standardFee * keep + run, y2 = keep * b.renew * (b.renewFee + run), each = Math.max(0, cost) / members;
+    return { each, when: each <= y1 ? "In year 1" : each <= y1 + y2 ? "In year 2" : "Not in 2 years", left: y1 + y2 - each };
+  }
+  /* Ways to fix each limit. Costs are placeholders: up is paid once, run is a month, or an order or message where it says so. */
+  const FIXES = {
+    shift: { area: "warehouse", name: "Add a shift", up: 10000, run: 25000, ready: "1 month", gives: 1, most: 2 },
+    outside: { area: "warehouse", name: "Use an outside warehouse", up: 15000, run: 3.5, per: "an order", ready: "2 months", all: true },
+    build: { area: "warehouse", name: "Move to a bigger site", up: 500000, run: 40000, ready: "9 months", gives: 3, most: 20 },
+    robot: { area: "warehouse", name: "Automate packing", up: 250000, run: 5000, ready: "6 months", gives: 0.5, most: 1 },
+    status: { area: "customers", name: "Automate order status", up: 20000, run: 1000, ready: "2 months", cuts: 0.3 },
+    cause: { area: "customers", name: "Fix the top cause", up: 15000, run: 0, ready: "3 months", cuts: 0.2 },
+    hire: { area: "customers", name: "Hire more people", up: 3000, run: 5000, ready: "2 months", gives: 1, most: 99 },
+    maker2: { area: "products", name: "Add another maker", up: 40000, run: 2000, ready: "4 months", gives: 1, most: 99 },
+    bigger: { area: "products", name: "Move to a larger maker", up: 75000, run: 0, ready: "6 months", gives: 4, most: 5 },
+    rates: { area: "logistics", name: "Better carrier rates", up: 5000, run: 0, ready: "2 months", saves: 0.15 },
+    boxes: { area: "logistics", name: "Fuller boxes", up: 10000, run: 1000, ready: "2 months", saves: 0.08 },
+    site2: { area: "logistics", name: "Ship from a second site", up: 30000, run: 12000, ready: "5 months", saves: 0.12 }
+  };
+  /** Compare the fixes for one area at one size. year spreads the one-time cost over three years. */
+  function fixes(area, s, x, set) {
+    const need = { warehouse: s.peak - x.shipCapacity, customers: s.contacts - x.supportCapacity, products: s.packs - x.makerPacks, logistics: 1 }[area], cap = { warehouse: x.shipCapacity, customers: x.supportCapacity, products: x.makerPacks }[area];
+    if (!(need > 0)) return [];
+    const L = Object.entries(FIXES).filter(([, f]) => f.area === area).map(([k, f]) => {
+      const up = num(set[k]?.up ?? f.up), run = num(set[k]?.run ?? f.run);
+      if (f.saves) { const save = s.postage * f.saves - run * 12 - up / 3; return { k, ...f, year: run * 12 + up / 3, save, enough: save > 0, rank: -save }; }
+      if (f.cuts) { const cut = s.contacts * f.cuts; return { k, ...f, year: run * 12 + up / 3, enough: cut >= need, part: Math.min(1, cut / need), rank: 0 }; }
+      if (f.all) { const over = Math.max(0, s.perDay - x.shipCapacity) * 365 + (s.perDay < x.shipCapacity ? need * 50 : 0); return { k, ...f, year: over * run + up / 3, enough: true, part: 1, rank: 0 }; }
+      const n = Math.min(f.most, Math.ceil(need / (cap * f.gives))); return { k, ...f, n, year: n * (run * 12 + up / 3), enough: n * f.gives * cap >= need, part: Math.min(1, (n * f.gives * cap) / need), rank: 0 };
+    });
+    const ok = L.filter((f) => f.enough).sort((a, b) => (area === "logistics" ? a.rank - b.rank : a.year - b.year)); if (ok[0]) ok[0].best = true;
+    return L;
+  }
+  /** The cheapest mix of fixes that covers one area. Tries every combination, because two small fixes can beat one big one. */
+  function bestMix(area, s, x, set) {
+    const F = Object.entries(FIXES).filter(([, f]) => f.area === area && !f.saves).sort((a, b) => !!a[1].all - !!b[1].all), cap = { warehouse: x.shipCapacity, customers: x.supportCapacity, products: x.makerPacks }[area]; if (!F.length) return null;
+    const load = { warehouse: s.peak, customers: s.contacts, products: s.packs }[area]; if (!(load > cap)) return null;
+    let best = null; const cost = (k, f) => num(set[k]?.run ?? f.run) * 12 + num(set[k]?.up ?? f.up) / 3;
+    const walk = (i, room, less, year, use) => {
+      const short = load * (1 - less) - room;
+      if (short <= 1e-9) { if (!best || year < best.year) best = { year, use }; return; }
+      if (i === F.length || (best && year >= best.year)) return;
+      const [k, f] = F[i], name = f.name;
+      if (f.all) { const over = Math.max(0, s.perDay - room) * 365 || short * 50, y = year + over * num(set[k]?.run ?? f.run) + num(set[k]?.up ?? f.up) / 3; if (!best || y < best.year) best = { year: y, use: [...use, { k, name, n: 1 }] }; }
+      const top = f.cuts ? 1 : f.all ? 0 : Math.min(f.most, Math.max(0, Math.ceil(short / (cap * f.gives))));
+      const few = f.most > 20 ? Math.max(0, top - 3) : 0;
+      for (let n = top; n >= few; n--) walk(i + 1, room + (f.gives ? n * f.gives * cap : 0), less + (f.cuts ? n * f.cuts : 0), year + n * cost(k, f), n ? [...use, { k, name, n }] : use);
+      if (few) walk(i + 1, room, less, year, use);
+    };
+    walk(0, cap, 0, 0, []); return best;
+  }
+  /* Household spending is public. The four ratings run from 0 to 1 and are my own judgment. */
+  const CATS = [
+    { k: "care", name: "Beauty and personal care", spend: 986, again: ["Every 1 to 3 months", 0.6], ship: ["Easy", 1], make: ["Medium", 0.5], rival: ["Weaker here", 1] },
+    { k: "food", name: "Groceries", spend: 6491, again: ["Every week", 1], ship: ["Hard, heavy or cold", 0], make: ["Hard, many products", 0], rival: ["Very strong", 0] },
+    { k: "home", name: "Household essentials", spend: 844, again: ["Every month", 0.8], ship: ["Hard, bulky", 0.2], make: ["Easy", 1], rival: ["Very strong", 0] },
+    { k: "pet", name: "Pet food", spend: 357, again: ["Every month", 0.8], ship: ["Hard, heavy", 0.1], make: ["Medium", 0.5], rival: ["Strong", 0.3] }
+  ];
+  /** Rank the categories by savings against the fee, reorders, shipping, making, and Costco. */
+  const categories = (cheaper, fee) => CATS.map((c) => { const save = c.spend * cheaper; return { ...c, save, score: 0.3 * Math.min(1, fee > 0 ? save / fee : 0) + 0.2 * c.again[1] + 0.25 * c.ship[1] + 0.15 * c.make[1] + 0.1 * c.rival[1] }; }).sort((a, b) => b.score - a.score);
   const KPIS = {
     members: { name: "Active members", goal: 100000, max: 250000, step: 5000, of: (r) => r.end },
     renew: { name: "Renewal rate", goal: 0.9, max: 0.98, step: 0.01, of: (r) => r.renew },
@@ -100,5 +174,5 @@
   const order = (list, by) => list.map((o) => ({ ...o, score: score(o) })).sort((a, b) => (WEIGHT[by] ? b[by] - a[by] : 0) || b.score - a.score);
   /** Act when the evidence is at least fair. Everything else gets looked into first. */
   const ready = (o) => o.sure >= 3;
-  return { scale, limits, breakEven, LEAD, timeline, TACTICS, FITS, fitting, KINDS, newGoal, ownPlan, project, KPIS, plan, rateImpact, rateCost, WEIGHT, score, order, ready };
+  return { scale, limits, breakEven, LEAD, timeline, TACTICS, FITS, fitting, KINDS, newGoal, ownPlan, cash, payback, FIXES, fixes, bestMix, CATS, categories, project, KPIS, plan, rateImpact, rateCost, WEIGHT, score, order, ready };
 });

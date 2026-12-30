@@ -67,12 +67,18 @@ Two AI reads agreeing is not proof, so results are marked "AI cross-checked, pen
 | Safety messages that reached a person | 5 of 5 | 8 of 8 |
 | Messages a person still reads | 8 of 20 | 19 of 20 |
 
-`pilot.js` holds the test and its answers. The rules are not good enough on their own, and no time saving is claimed. The next step is to run Claude on the same harder set and time a person. A unit test locks the rules at this score, so nobody can tune them to it by accident.
+`pilot.js` holds the test and its answers. The rules are not good enough on their own, and no time saving is claimed. Claude then answered the same harder set once: 57 of 60 quote terms right, 19 of 20 messages sorted right, and 8 of 8 safety messages named. Its answers are saved unedited in `claude_run.js`. Claude also helped write the test, so real supplier emails would be a fairer check. Nobody has timed a person yet. A unit test locks the rules at this score, so nobody can tune them to it by accident.
 
 ## How decisions are held back
 
 - **Demand:** asking people is research, not demand. An order needs reservations worth a tenth of the first order, or a page test with enough sign-ups. A survey alone never passes.
-- **Growth:** the goal is an example, and every tactic starts from a placeholder.
+- **Growth:** the goal is an example, and every tactic starts from a placeholder marked "Not tested".
+
+## How the pages connect
+
+- **Growth to Finance:** the tactics on the Growth page drive the cash chart in Finance. It counts the $49, $99, and $149 fees, refunds, tactic spending, shipping, support, stock, and fixed costs that rise with size.
+- **Operations:** when an area runs out of room, the page finds the cheapest mix of fixes. All fix costs are placeholders.
+- **New categories:** household spending is public data. The ratings for reorders, shipping, making, and Costco are my own judgment, and changing them can change the order.
 
 ## Limits
 
@@ -86,6 +92,7 @@ It is a prototype. Records stay in one browser. There is no sign-in, shared data
 | `data.js` | Starting records, sources, and assumptions |
 | `agent.js` | The sourcing agent: prompts, checks, and drafts |
 | `pilot.js` | The time test and its answer key |
+| `claude_run.js` | Claude's answers to the harder set, scored once |
 | `case.js` | The collagen sourcing case |
 | `recorded.js` | Saved real runs, unedited |
 | `ideas.js` | The product library, categories, and matching |

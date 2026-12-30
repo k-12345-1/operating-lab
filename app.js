@@ -2,7 +2,7 @@
 "use strict";
 Store.load();
 const VIEWS = ["home", "sourcing", "operations", "growth", "finance"];
-const UI = { size: 100000, area: "warehouse", tac: "partners", view: "home", product: "col", step: 0, run: "", busy: "", open: "post", runs: {}, read: null, pick: "own" };
+const UI = { mk: "products", size: 100000, area: "warehouse", tac: "partners", view: "home", product: "col", step: 0, run: "", busy: "", open: "post", runs: {}, read: null, pick: "own" };
 const calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
 const P = () => Store.S.products[UI.product] || Object.values(Store.S.products)[0];
 /* ================= the product check ================= */
@@ -39,7 +39,7 @@ function stepDemand(p) {
 }
 function drawSourcing() {
   const at = $("chips")?.scrollTop || 0;
-  $("v-sourcing").innerHTML = `<div class="hd"><h1>Market</h1><p class="sub">Pick a product to see the most Aonic can pay for it, and whether it is a good fit.</p></div>${productCheck()}`; if ($("chips")) $("chips").scrollTop = at;
+  $("v-sourcing").innerHTML = `${top1("Market", { products: "Pick a product to see the most Aonic can pay for it, and what still has to be proven.", cats: "Compare the categories Aonic could enter next.", ai: "One sourcing job done with AI, and how well it did." }[UI.mk])}<div class="tabs"><div class="seg" role="group" aria-label="View">${[["products", "Products"], ["cats", "New categories"], ["ai", "AI sourcing"]].map(([k, l]) => `<button data-act="mk" data-id="${k}" id="mk-${k}" aria-pressed="${UI.mk === k}">${l}</button>`).join("")}</div></div>${{ products: productCheck, cats: catView, ai: aiView }[UI.mk]()}`; if ($("chips")) $("chips").scrollTop = at;
 }
 /* The full evaluation, inside the same widget. */
 function evaluate() {
@@ -102,7 +102,7 @@ function live(t, done) {
   let v = Math.max(d.min === undefined ? -1e12 : Number(d.min), Math.min(d.max === undefined ? 1e12 : Number(d.max), raw)); if (t.id === "sz" || d.live === "months") v = Math.round(v); if (done) t.value = shown(v);
   if (t.id === "sz") { UI.size = v; return opsDraw(); }
   setPath(t.dataset.live, v / (Number(t.dataset.k) || 1)); Store.save();
-  if (UI.view === "growth") growthDraw(); if (UI.view === "operations") opsDraw(); if (UI.view === "finance") finDraw();
+  if (UI.view === "sourcing" && UI.mk === "cats") catDraw(); if (UI.view === "growth") growthDraw(); if (UI.view === "operations") opsDraw(); if (UI.view === "finance") finDraw();
 }
 
 /* ================= the sourcing agent, inside the Suppliers step ================= */
@@ -123,7 +123,7 @@ const DRAW = { home: drawHome, sourcing: drawSourcing, operations: drawOperation
 function draw() { const a = document.activeElement, id = a && a.id, y = scrollY, opened = all("details[open]", $("v-" + UI.view)).map((d) => all("details", $("v-" + UI.view)).indexOf(d)); DRAW[UI.view](); const now = all("details", $("v-" + UI.view)); if (opened.length && now.length) opened.forEach((i) => now[i] && (now[i].open = true)); if (id && $(id) && document.activeElement !== $(id)) $(id).focus({ preventScroll: true }); scrollTo(0, y); }
 function place(a) { const p = $("pill"); p.style.width = a.offsetWidth + "px"; p.style.height = a.offsetHeight + "px"; p.style.transform = `translate(${a.offsetLeft}px,${a.offsetTop}px)`; }
 function go(v, stay) {
-  if (v === "agents") { v = "sourcing"; UI.step = 1; } UI.view = VIEWS.includes(v) ? v : "home"; if (location.hash.slice(1) !== UI.view) history[stay ? "replaceState" : "pushState"](null, "", "#" + UI.view);
+  if (v === "agents") { v = "sourcing"; UI.mk = "products"; UI.step = 1; } UI.view = VIEWS.includes(v) ? v : "home"; if (location.hash.slice(1) !== UI.view) history[stay ? "replaceState" : "pushState"](null, "", "#" + UI.view);
   VIEWS.forEach((x) => { $("v-" + x).classList.toggle("on", x === UI.view); if (x !== UI.view) $("v-" + x).innerHTML = ""; }); DRAW[UI.view]();
   all("#nav a").forEach((a) => { if (a.getAttribute("href") === "#" + UI.view) { a.setAttribute("aria-current", "page"); place(a); if (innerWidth < 900) $("nav").scrollTo({ left: a.offsetLeft - 40 }); } else a.removeAttribute("aria-current"); }); if (!stay) scrollTo(0, 0);
 }
@@ -135,7 +135,7 @@ const fd = (form) => Object.fromEntries(new FormData(form).entries()), blank = (
 const addTactic = (title) => { const id = Store.newId("t"), g = own(); if (g) g.tactics[id] = { title, on: true, add: 0 }; else Store.S.tactics[id] = { title, on: true, goal: Store.S.kpi, joins: 0, points: 0, freq: 0 }; UI.tac = id; Store.save(); draw(); };
 const findRun = (id) => Store.S.runs.find((x) => x.id === id) || window.RECORDED;
 const ACT = {
-  area(d) { UI.area = d.id; draw(); $("ar-" + d.id)?.focus({ preventScroll: true }); }, finreset() { ["standardFee", "renew", "cac", "orders", "postDiscount", "fixed"].forEach((k) => (Store.S.A[k] = Data.ASSUME[k])); commit(); },
+  jump(d) { go(d.view); }, mk(d) { UI.mk = d.id; draw(); $("mk-" + d.id)?.focus({ preventScroll: true }); }, area(d) { UI.area = d.id; draw(); $("ar-" + d.id)?.focus({ preventScroll: true }); }, finreset() { ["standardFee", "renew", "cac", "orders", "postDiscount", "fixed", "fixedStep", "renewFee"].forEach((k) => (Store.S.A[k] = Data.ASSUME[k])); commit(); },
   goto(d) { if (d.view === "sourcing") return ACT.openproduct({ id: d.id, step: d.step }); if (d.view === "operations") UI.area = d.id; if (d.view === "growth") { UI.tac = d.id; Store.S.kpi = Object.keys(Strategy.FITS).find((k) => Strategy.FITS[k].includes(d.id)) || "members"; Store.save(); } go(d.view); if (d.view === "growth") $("tc").scrollIntoView({ block: "center" }); },
   picktactic(d) { UI.tac = d.id; draw(); $("gi-" + d.id)?.focus({ preventScroll: true }); }, newtactic() { addTactic("My tactic"); $("tc").querySelector("input[type=text]")?.focus({ preventScroll: true }); }, droptactic(d) { const g = own(); delete (g ? g.tactics : Store.S.tactics)[d.id]; commit(); },
   newgoal() { dialog(`<h2 id="dlgt">Add your own goal</h2><form id="gform" class="mt"><div class="f"><label for="ng-name">Goal<input id="ng-name" name="name" type="text" maxlength="50" placeholder="Such as 5-star reviews" required></label><label for="ng-kind">What it is about<select id="ng-kind" name="kind">${Object.entries(Strategy.KINDS).map(([k, x]) => `<option value="${k}">${x.name}</option>`).join("")}</select></label><label for="ng-now">Today<input id="ng-now" name="now" type="number" step="any" required></label><label for="ng-target">Target<input id="ng-target" name="target" type="number" step="any" required></label><label for="ng-unit">Unit<select id="ng-unit" name="unit"><option value="">Number</option><option value="$">Dollars</option><option value="%">Percent</option></select></label></div><p class="sm mt">You get tactics that fit, with starting numbers to replace.</p><div class="acts"><button type="submit">Add the goal</button>${btn("Cancel", "close")}</div></form>`); $("ng-name").focus(); },
@@ -196,7 +196,7 @@ const ACT = {
   
   
   
-  openproduct(d) { UI.pick = "own"; UI.product = d.id; UI.step = +(d.step || 0); go("sourcing"); $("pcard").scrollIntoView({ block: "start" }); },
+  openproduct(d) { UI.mk = "products"; UI.pick = "own"; UI.product = d.id; UI.step = +(d.step || 0); go("sourcing"); $("pcard").scrollIntoView({ block: "start" }); },
   
   
   
