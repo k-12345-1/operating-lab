@@ -9,13 +9,15 @@
 
   /** What the club needs at one size. x holds the inputs for one member and today's limits. */
   function scale(members, x) {
-    const perDay = (members * x.orders) / 365, contacts = perDay * (x.contactsPer100 / 100), packs = members * x.packs;
+    const perDay = (members * x.orders) / 365, peak = perDay * x.peak, contacts = peak * (x.contactsPer100 / 100), packs = members * x.packs;
     const alone = contacts > x.supportCapacity ? 1 - x.supportCapacity / contacts : 0;
-    return { members, perDay, contacts, packs, alone, shipUse: perDay / x.shipCapacity, supportUse: contacts / x.supportCapacity, makers: Math.max(1, Math.ceil(packs / x.makerPacks)), makerUse: packs / x.makerPacks, stockCash: members * x.stockCost * x.coverMonths, postage: members * x.orders * x.postage, fees: members * x.renewFee, left: members * (x.renewFee + x.orders * x.net - x.service) };
+    return { members, perDay, peak, fixed: x.fixed * 12, contacts, packs, alone, shipUse: peak / x.shipCapacity, supportUse: contacts / x.supportCapacity, makers: Math.max(1, Math.ceil(packs / x.makerPacks)), makerUse: packs / x.makerPacks, stockCash: members * x.stockCost * x.coverMonths, postage: members * x.orders * x.postage, fees: members * x.renewFee, left: members * (x.renewFee + x.orders * x.net - x.service) };
   }
+  /** Members needed for renewal fees to cover shipping, service, and fixed costs. */
+  const breakEven = (x) => { const each = x.renewFee + x.orders * x.net - x.service; return each > 0 ? (x.fixed * 12) / each : null; };
   /** The club size where each of today's limits is reached, smallest first. */
   function limits(x) {
-    const L = [["ship", x.orders > 0 ? (x.shipCapacity * 365) / x.orders : Infinity], ["support", x.orders > 0 && x.contactsPer100 > 0 ? (x.supportCapacity * 365 * 100) / (x.orders * x.contactsPer100) : Infinity], ["maker", x.packs > 0 ? x.makerPacks / x.packs : Infinity]];
+    const L = [["ship", x.orders > 0 ? (x.shipCapacity * 365) / (x.orders * x.peak) : Infinity], ["support", x.orders > 0 && x.contactsPer100 > 0 ? (x.supportCapacity * 365 * 100) / (x.orders * x.contactsPer100 * x.peak) : Infinity], ["maker", x.packs > 0 ? x.makerPacks / x.packs : Infinity]];
     return L.map(([k, at]) => ({ k, at })).sort((a, b) => a.at - b.at);
   }
 
@@ -28,18 +30,30 @@
     votes: { title: "Members vote on the next product", on: true, points: 0.02 },
     checkin: { title: "Check in before renewal", on: true, points: 0.03, cost: 1 }
   };
-  /** Month by month members, with the tactics that are switched on. extra adds joins a month, to solve for a gap. */
+  /* How each case bends the plan: how fast people join, and how many renew. */
+  const CASES = { careful: { name: "Careful", grow: 0.6, renew: -0.05 }, base: { name: "Base", grow: 1, renew: 0 }, fast: { name: "Fast", grow: 1.75, renew: 0.03 } };
+  /* How long each fix takes to set up, in months. */
+  const LEAD = { ship: 3, maker: 4, support: 2 };
+  /** When each limit is reached in one case, and when the fix has to start. */
+  function timeline(b, tactics, months = 60) {
+    return limits(b).map((l) => { const path = project(b, tactics, months).path, m = path.findIndex((n) => n >= l.at); return { ...l, month: m < 0 ? null : m, start: m < 0 ? null : m - LEAD[l.k] }; });
+  }
+  /** Month by month members, by join month. Nobody leaves before a renewal date. The tactics that are switched on. extra adds joins a month, to solve for a gap. */
   function project(b, tactics, months, extra = 0) {
     const T = Object.entries(tactics).filter(([, t]) => t.on), get = (k) => (T.find(([id]) => id === k) || [])[1];
-    const lift = T.reduce((s, [, t]) => s + num(t.lift), 0), points = T.reduce((s, [, t]) => s + num(t.points), 0), renew = clamp(b.renew + points, 0, 0.98);
+    const C = CASES[b.kase] || CASES.base, lift = T.reduce((s, [, t]) => s + num(t.lift), 0), points = T.reduce((s, [, t]) => s + num(t.points), 0), renew = clamp(b.renew + C.renew + points, 0, 0.98), again = Math.max(renew, clamp(b.renewLater + C.renew + points, 0, 0.98));
     const p = get("partners"), a = get("ads"), r = get("refer"), s = get("ship"), c = get("checkin"), own = T.reduce((n, [, t]) => n + num(t.joins), 0);
-    let m = b.members, spend = 0; const path = [m];
+    let m = b.members, spend = 0; const path = [m], due = Array.from({ length: months + 13 }, () => []), groups = [];
+    for (let i = 0; i < 12; i++) due[i].push({ n: b.members / 12, first: true });
     for (let i = 0; i < months; i++) {
-      const fromP = p ? num(p.count) * num(p.each) : 0, fromA = a && b.cac > 0 ? num(a.budget) / b.cac : 0, fromR = r ? (m * num(r.per100)) / 1200 : 0;
-      spend += (p ? fromP * num(p.cost) : 0) + (a ? num(a.budget) : 0) + (r ? fromR * num(r.cost) : 0) + (s ? ((m * b.orders) / 12) * num(s.small) * b.shipFee : 0) + (c ? (m * num(c.cost)) / 12 : 0);
-      m = Math.max(0, m + b.joins * (1 + lift) + fromP + fromA + fromR + own + extra - (m * (1 - renew)) / 12); path.push(m);
+      const fromP = p ? num(p.count) * num(p.each) : 0, cac = b.cac * Math.pow(1 + num(b.cacRise), Math.log2(Math.max(1, m / Math.max(1, b.members)))), fromA = a && cac > 0 ? num(a.budget) / cac : 0, fromR = r ? (m * num(r.per100)) / 1200 : 0;
+      spend += (p ? fromP * C.grow * num(p.cost) : 0) + (a ? num(a.budget) : 0) + (r ? fromR * C.grow * num(r.cost) : 0) + (s ? ((m * b.orders) / 12) * num(s.small) * b.shipFee : 0) + (c ? (m * num(c.cost)) / 12 : 0);
+      const joined = (b.joins * (1 + lift) + fromP + fromA + fromR + own) * C.grow + extra; let left = 0;
+      due[i].forEach((d) => { const stay = d.n * (d.first ? renew : again); left += d.n - stay; if (d.g) d.g.stayed = stay; if (i + 12 < due.length) due[i + 12].push({ n: stay, first: false }); });
+      const g = { month: i + 1, joined, stayed: null }; groups.push(g); if (i + 12 < due.length) due[i + 12].push({ n: joined, first: true, g });
+      m = Math.max(0, m + joined - left); path.push(m);
     }
-    return { end: m, path, renew, spend };
+    return { end: m, path, renew, spend, groups };
   }
   const KPIS = {
     members: { name: "Active members", goal: 100000, max: 250000, step: 5000, of: (r) => r.end },
@@ -59,10 +73,12 @@
 
   /** Dollars a year turned into a 1 to 5 rating. */
   const rateImpact = (d) => (!Number.isFinite(d) ? 1 : [100000, 300000, 1000000, 3000000].filter((x) => d >= x).length + 1);
-  const WEIGHT = { impact: 0.4, cost: 0.2, ease: 0.2, speed: 0.2 };
+  const rateCost = (d) => 5 - [5000, 15000, 50000, 150000].filter((x) => d > x).length;
+  const WEIGHT = { keep: 0.3, save: 0.2, sure: 0.2, cost: 0.15, speed: 0.15 };
   const score = (o) => Object.entries(WEIGHT).reduce((s, [k, w]) => s + o[k] * w, 0);
   /** Highest first. by is overall, or one of the four ratings. Ties fall back to the overall score. */
   const order = (list, by) => list.map((o) => ({ ...o, score: score(o) })).sort((a, b) => (WEIGHT[by] ? b[by] - a[by] : 0) || b.score - a.score);
-  const level = (o) => (o.research ? "Research" : score(o) >= 3.6 ? "High" : "Medium");
-  return { MILES, scale, limits, TACTICS, project, KPIS, plan, rateImpact, WEIGHT, score, order, level };
+  /** Act when the evidence is at least fair. Everything else gets looked into first. */
+  const ready = (o) => o.sure >= 3;
+  return { MILES, scale, limits, breakEven, CASES, LEAD, timeline, TACTICS, project, KPIS, plan, rateImpact, rateCost, WEIGHT, score, order, ready };
 });

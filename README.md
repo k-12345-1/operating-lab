@@ -6,15 +6,15 @@ A growth and operations dashboard for the leadership team of a membership club t
 
 ## What it does
 
-It answers one question: where should Aonic focus next? It does not manage orders, tickets, or approvals.
+It answers five questions a CEO would ask. It does not manage orders, tickets, or approvals.
 
 | Page | Question | What you can do |
 | --- | --- | --- |
-| Home | Where should Aonic focus next? | Rank eight opportunities by impact, cost, difficulty, or speed. Open one for the evidence, value, risks, and next steps. Read a one-page CEO briefing |
-| Market | Where should Aonic expand? | See what is changing in the market, then test any product against Aonic's pricing rule |
-| Operations | What stops Aonic from scaling? | See what breaks at 10,000, 100,000, and 1 million members, what an order really costs, and what slows members down |
-| Growth | What will it take to reach the goal? | Set a goal, such as 100,000 active members, and switch tactics on and off to see how close they get |
-| Finance | Does it make economic sense? | Shape a product's life cycle, find what makes a member pay off, and test the whole club |
+| Home | What should Aonic prioritize this week? | See what to act on now and what to look into first. Rank by what Aonic keeps, what members save, cost, or speed. Read a one-page CEO briefing |
+| Market | What should Aonic sell next? | See what is changing, then get six answers for any product: demand, price, cost, repeat orders, effect on membership, and what to prove first |
+| Operations | Where is Aonic losing money or time? | See what breaks first in careful, base, and fast growth, when to start the fix, and what it costs. See what an order costs and what slows members down |
+| Growth | How does Aonic reach one million members? | Set a goal, such as 100,000 active members, and switch tactics on and off to see how close they get |
+| Finance | Can Aonic afford to scale? | Test the whole club, find what makes a member pay off, and shape a product's life cycle |
 | Evidence | Can you trust these numbers? | See what has been tested and where the numbers come from |
 
 One set of records feeds every page. Change postage in Operations, and the ranking on Home and the forecast in Finance move too.
@@ -23,7 +23,15 @@ It covers supplements, protein, hydration, and general wellness products.
 
 ## How the ranking works
 
-The model works out impact in dollars a year at the goal size. Cost, difficulty, and speed are ratings I chose. Overall counts impact for 40% and each of the others for 20%. The page says who gains, because savings for members are not income for Aonic.
+Money Aonic keeps and money members save are shown side by side and never added together. Aonic sells at cost, so a cheaper product helps members first. Overall weighs what Aonic keeps at 30%, member savings and evidence at 20% each, and cost and speed at 15% each. "Act now" means the evidence is at least fair and the first step is cheap. Evidence, cost, and time are my own ratings.
+
+## How the scaling model works
+
+It plans for the busiest day, not the average one. Members can only leave at a renewal date, by the month they joined. Ads cost more as the club grows. Fixed costs, stock, and maker capacity are included. Every one of these inputs is a placeholder.
+
+## The collagen case
+
+`case.js` holds one sourcing case in seven steps, run by Claude on December 29, 2026 from public pages. It read seven makers closely, kept five, and found two on NSF's own list of certified plants. It drafted three quote requests and recommends asking for quotes, not ordering. No maker publishes a price, nobody was contacted, and nobody timed it against a person.
 
 ## The sourcing agent
 
@@ -62,7 +70,7 @@ So the rules are not good enough on their own, and no time saving is claimed. Th
 
 - **Demand:** asking people is research, not demand. An order needs reservations worth a tenth of the first order, or a page test with enough sign-ups. A survey alone never passes.
 - **Product case:** each product has one page with reasons to go ahead, reasons to wait, the most Aonic can pay, makers, a negotiation plan, and two cases.
-- **Growth:** the goal is an example. Every tactic starts from a placeholder, and new members start leaving right away in the model.
+- **Growth:** the goal is an example, and every tactic starts from a placeholder.
 - **Finance:** each slider shows the point where a member breaks even. One group of members drives both fees and stock. Life cycle curves are placeholders until real sales replace them.
 
 ## Limits
@@ -84,6 +92,7 @@ Dates can be `2026-12-18` or `12/18/2026`. Leave out customer names and addresse
 | `data.js` | Starting records, sources, and assumptions |
 | `agent.js` | The sourcing agent: prompts, checks, and drafts |
 | `pilot.js` | The time test and its answer key |
+| `case.js` | The collagen sourcing case |
 | `recorded.js` | Saved real runs, unedited |
 | `ideas.js` | The product library, categories, and matching |
 | `strategy.js` | What breaks at each size, the path to a goal, and the ranking |
