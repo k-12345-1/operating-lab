@@ -34,6 +34,8 @@ It runs only when the page is open inside Claude. "Turn on AI" in the left bar o
 
 Two AI reads agreeing is not proof, so results are marked "AI cross-checked, pending human check" until the maker confirms them. Each run keeps its time, sources, removed results, and errors.
 
+**First full run:** olive oil on December 29, 2026. It found 5 companies and drafted 5 emails in 46 seconds, without stopping. Three look like a fit. It found no prices and no lead times. It also read a 500 liter minimum as 500 packs, so a new rule now removes minimums that are not counted in packs. The run is saved unedited in `recorded.js` and shown on the Agents page. Nobody has checked these makers by hand yet, so it does not show accuracy.
+
 ## What is real
 
 - **Public facts** have a source, a date, and a note on what they do not prove.

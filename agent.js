@@ -12,6 +12,8 @@
   const digits = (s) => String(s || "").replace(/(\d),(?=\d{3})/g, "$1").match(/\d+(?:\.\d+)?/g) || [];
   /** A number counts as supported only when the quoted words contain it. */
   const supports = (words, n) => digits(words).some((d) => Number(d) === n) || (/\b1k\b/i.test(words) && n === 1000);
+  /** A number followed by a weight, volume, or money is not a number of packs. */
+  const UNITS = /\d\s*(?:lit(?:er|re)s?|l\b|ml\b|gal(?:lon)?s?\b|kgs?\b|kilo\w*|lbs?\b|pounds?|tons?\b|tonnes?|grams?|dollars|usd\b|pallets?|containers?)|[$€£]\s*\d/i;
   const field = (f) => { const value = amount(f && f.value), words = str(f && f.words, 220); return value === null ? { value: null, words: "" } : { value, words }; };
   function clean(x) {
     return { name: str(x && x.name, 80), url: host(x && x.url) ? String(x.url).slice(0, 400) : "", place: str(x && x.place, 80), makes: str(x && x.makes, 160), moq: field(x && x.moq), lead: field(x && x.lead), certs: { value: str(x && x.certs && x.certs.value, 120), words: str(x && x.certs && x.certs.words, 220) } };
@@ -24,6 +26,7 @@
     if (LISTS.test("." + h)) return { ...c, status: "drop", notes: ["The link goes to a directory or marketplace, not the supplier."] };
     if ((known || []).some((k) => k.name.toLowerCase() === c.name.toLowerCase() || (host(k.url) && host(k.url) === h))) return { ...c, status: "drop", notes: ["Already in your supplier list."] };
     for (const [k, label] of [["moq", "minimum order"], ["lead", "lead time"]]) if (c[k].value !== null && !supports(c[k].words, c[k].value)) { notes.push(`The ${label} was removed because the quoted words do not contain it.`); c[k] = { value: null, words: "" }; }
+    if (c.moq.value !== null && UNITS.test(c.moq.words)) { notes.push(`The site says "${c.moq.words}" That is not a count of packs, so it was left out. Ask for the minimum in packs.`); c.moq = { value: null, words: "" }; }
     if (c.certs.value && !c.certs.words) { notes.push("The certificate claim has no supporting words."); c.certs = { value: "", words: "" }; }
     return { ...c, status, notes };
   }
