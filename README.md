@@ -6,15 +6,15 @@ A growth and operations dashboard for the leadership team of a membership club t
 
 ## What it does
 
-It answers five questions a CEO would ask, one on each page. It does not manage orders, tickets, or approvals.
+Five pages, one widget on each. It does not manage orders, tickets, or approvals.
 
-| Page | Question | What you can do |
-| --- | --- | --- |
-| Home | What should Aonic prioritize this week? | See what to act on now and what to look into first. Rank by what Aonic keeps, what members save, cost, or speed. Read a one-page CEO briefing |
-| Market | What should Aonic sell next? | See what is changing, then get six answers for any product: demand, price, cost, repeat orders, effect on membership, and what to prove first |
-| Operations | Where is Aonic losing money or time? | See what breaks first in careful, base, and fast growth, when to start the fix, and what it costs. See what an order costs and what slows members down |
-| Growth | How does Aonic reach one million members? | Set a goal, such as 100,000 active members, and switch tactics on and off to see how close they get |
-| Finance | Can Aonic afford to scale? | Test the whole club, find what makes a member pay off, and shape a product's life cycle |
+| Page | What you can do |
+| --- | --- |
+| Home | See what to act on now and what to look into first, by what Aonic keeps and what members save |
+| Market | Check any product, then see if it fits Aonic: price rule, membership fee, box, first order, market, and proof so far |
+| Operations | Move the club size and see whether customers, products, warehouse, and logistics can keep up |
+| Growth | Pick a goal or add your own, set the months, and switch on the tactics that fit it |
+| Finance | See if one member pays off, and how big the club must be to break even |
 
 One set of records feeds every page. Change postage in Operations, and the ranking on Home and the forecast in Finance move too.
 
@@ -24,17 +24,21 @@ It covers supplements, protein, hydration, and general wellness products.
 
 Money Aonic keeps and money members save are shown side by side and never added together. Aonic sells at cost, so a cheaper product helps members first. Overall weighs what Aonic keeps at 30%, member savings and evidence at 20% each, and cost and speed at 15% each. "Act now" means the evidence is at least fair and the first step is cheap. Evidence, cost, and time are my own ratings.
 
-## How the scaling model works
+## How the models work
 
-It plans for the busiest day, not the average one. Members can only leave at a renewal date, by the month they joined. Ads cost more as the club grows. Fixed costs, stock, and maker capacity are included. Every one of these inputs is a placeholder. Each fact on the page has a Source link.
+- **Operations** plans for the busiest day, not the average one. "Room for products" is how many products the club can sell through within four months of a first order.
+- **Growth** lets members leave only at a renewal date, and ads cost more as the club grows. Each goal shows only the tactics that move it. A goal you add moves in a straight line from the numbers you set.
+- **Finance** adds up one member over two years, then the whole club after fixed costs.
+
+Every input is a placeholder. Each fact on the page has a Source link.
 
 ## The collagen case
 
-`case.js` holds one sourcing case in seven steps, run by Claude on December 29, 2026 from public pages. It read seven makers closely, kept five, and found two on NSF's own list of certified plants. It drafted three quote requests and recommends asking for quotes, not ordering. No maker publishes a price, nobody was contacted, and nobody timed it against a person.
+`case.js` holds one sourcing case, run by Claude on December 29, 2026 from public pages. It read seven makers closely, kept five, and found two on NSF's own list of certified plants. It drafted three quote requests and recommends asking for quotes, not ordering. No maker publishes a price, nobody was contacted, and nobody timed it against a person.
 
 ## The sourcing agent
 
-Find it in Market, under Suppliers. It runs only when the page is open inside Claude. "Turn on AI" in the left bar opens that copy, and each person uses their own Claude account. `agent.js` holds the whole workflow.
+Find it in Market, under Makers. It runs only when the page is open inside Claude. "Turn on AI" in the left bar opens that copy, and each person uses their own Claude account. `agent.js` holds the whole workflow.
 
 1. Claude searches for makers and copies the words behind every number.
 2. Rules remove directories, duplicates, and any number its quote does not support.
@@ -51,7 +55,7 @@ Two AI reads agreeing is not proof, so results are marked "AI cross-checked, pen
 - **Public facts** have a source, a date, and a note on what they do not prove.
 - **The product library** uses prices seen on public pages. A price with no date is marked, and a product with no price stays blank.
 - **Estimates and placeholders** are labeled. Renewal rate, cost to win a member, and capacity are placeholders.
-- **Demo data** covers stock, lots, orders, supplier history, and the two example quotes. Paste your own to replace it.
+- **Demo data** covers stock, lots, orders, supplier history, and the two example quotes.
 - **The time test** has two sets of made-up emails and messages.
 
 ## What the test says so far
@@ -68,20 +72,11 @@ Two AI reads agreeing is not proof, so results are marked "AI cross-checked, pen
 ## How decisions are held back
 
 - **Demand:** asking people is research, not demand. An order needs reservations worth a tenth of the first order, or a page test with enough sign-ups. A survey alone never passes.
-- **Product case:** each product has one page with reasons to go ahead, reasons to wait, the most Aonic can pay, makers, a negotiation plan, and two cases.
 - **Growth:** the goal is an example, and every tactic starts from a placeholder.
-- **Finance:** each slider shows the point where a member breaks even. One group of members drives both fees and stock. Life cycle curves are placeholders until real sales replace them.
 
 ## Limits
 
 It is a prototype. Records stay in one browser. There is no sign-in, shared database, or live connection. It never sends a message, places an order, or signs anything. The public link has no AI connection, and no API key is stored in this code. A live public version would need a small server that holds the key, checks who is asking, and limits use.
-
-## Import formats
-
-Dates can be `2026-12-18` or `12/18/2026`. Leave out customer names and addresses.
-
-- **Orders:** `Order` and `Placed` are required. `Item`, `Supplier`, `Stock`, `Packed`, `Shipped`, and `Delivered` are optional.
-- **Stock:** `Item` and `On hand` are required. `Committed`, `Lead days`, `Monthly demand`, `Cost`, and `Shelf days` are optional.
 
 ## Code
 

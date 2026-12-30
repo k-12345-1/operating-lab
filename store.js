@@ -11,7 +11,7 @@
   const seed = () => ({
     v: 4, A: { ...copy(D.ASSUME), today: today() }, products: copy(D.PRODUCTS), suppliers: copy(D.SUPPLIERS), quotes: copy(D.QUOTES), weights: Object.fromEntries(C.CRITERIA.map(([k, , w]) => [k, w])),
     stock: copy(D.STOCK), pos: { ...copy(D.POS), p1: { ...copy(D.POS.p1), eta: plusDays(24) }, p2: { ...copy(D.POS.p2), eta: plusDays(45) } }, orders: D.ORDERS, ref: "2026-12-29", limits: { pack: 1, hand: 1, transit: 5 }, issues: {}, projects: copy(D.PROJECTS), experiments: copy(D.EXPERIMENTS),
-    feedback: [], decisions: {}, plan: { lines: { powder: 2, race: 1 }, orders: 12 }, ab: { av: 5000, aj: 100, bv: 5000, bj: 135, revenue: 0 }, tactics: copy(root.Strategy.TACTICS), kpi: "members", goals: Object.fromEntries(Object.entries(root.Strategy.KPIS).map(([k, v]) => [k, v.goal])), months: 24, kase: "base", signals: [], life: {}, runs: [], hand: null, pilotAI: null, reactions: copy(C.REACTIONS), path: { joined: 1000, first: 640, second: 410, active: 300, renewed: null }, log: [] });
+    feedback: [], decisions: {}, plan: { lines: { powder: 2, race: 1 }, orders: 12 }, ab: { av: 5000, aj: 100, bv: 5000, bj: 135, revenue: 0 }, tactics: copy(root.Strategy.TACTICS), kpi: "members", goals: Object.fromEntries(Object.entries(root.Strategy.KPIS).map(([k, v]) => [k, v.goal])), months: 24, own: {}, life: {}, runs: [], hand: null, pilotAI: null, reactions: copy(C.REACTIONS), path: { joined: 1000, first: 640, second: 410, active: 300, renewed: null }, log: [] });
   const plain = (x) => x && typeof x === "object" && !Array.isArray(x);
   /** Accept saved or imported work, but only in the shape this tool expects. */
   function adopt(raw) {
@@ -25,11 +25,11 @@
     ["oil", "coffee", "wash"].forEach((k) => { delete s.products[k]; ["suppliers", "quotes"].forEach((t) => Object.values(s[t]).forEach((r) => r.product === k && delete s[t][r.id])); delete s.plan.lines[k]; delete s.decisions[k]; });
     Object.entries(D.PRODUCTS).forEach(([k, p]) => { if (!s.products[k]) s.products[k] = copy(p); else if (!s.products[k].cat) s.products[k].cat = p.cat; });
     /* The old idea list is retired. Growth now starts from a goal and a set of tactics. */
-    s.experiments = {}; if (!root.Strategy.KPIS[s.kpi]) s.kpi = "members"; s.months = Math.max(6, Math.min(48, Number(s.months) || 24));
+    s.experiments = {}; s.months = Math.max(1, Math.min(60, Math.round(Number(s.months)) || 24));
+    Object.entries(s.own).forEach(([k, g]) => { if (!plain(g) || !plain(g.tactics) || !/^[a-z0-9]+$/i.test(k)) delete s.own[k]; }); if (!root.Strategy.KPIS[s.kpi] && !s.own[s.kpi]) s.kpi = "members";
     Object.entries(s.tactics).forEach(([k, t]) => { if (!plain(t) || !/^[a-z0-9]+$/i.test(k)) delete s.tactics[k]; else s.tactics[k] = { title: "Untitled", on: false, ...(root.Strategy.TACTICS[k] || {}), ...t }; });
     Object.entries(root.Strategy.TACTICS).forEach(([k, t]) => { if (!s.tactics[k]) s.tactics[k] = copy(t); });
-    if (!root.Strategy.CASES[s.kase]) s.kase = "base"; Object.entries(D.SUPPLIERS).forEach(([k, r]) => { if (!s.suppliers[k]) s.suppliers[k] = copy(r); else if (k === "s3") s.suppliers[k] = { ...s.suppliers[k], place: r.place, certs: r.certs, lead: r.lead, ask: r.ask }; });
-    s.signals = s.signals.filter(plain).slice(0, 12);
+    Object.entries(D.SUPPLIERS).forEach(([k, r]) => { if (!s.suppliers[k]) s.suppliers[k] = copy(r); else if (k === "s3") s.suppliers[k] = { ...s.suppliers[k], place: r.place, certs: r.certs, lead: r.lead, ask: r.ask }; });
     s.A.today = today();
     return s;
   }
@@ -86,7 +86,7 @@
   /** The cash plan, with one set of members behind both the fees and the packs sold. */
   const cashView = () => C.jointPlan(planBox(), stockView().map((r) => ({ id: r.s.id, free: r.free, monthly: r.monthly, cost: r.s.cost, leadDays: r.s.leadDays })), list("pos"), active(), S.A, 12);
   /** One member's yearly pattern, shared by Home, Operations, Growth, and Finance. */
-  function perMember() { const c = cashView(), b = planBox(), A = S.A; return { orders: c.orders, packs: c.perMember, stockCost: C.sum(stockView().map((r) => r.monthly * (r.s.cost || 0))) / active(), postage: b.postage, net: b.net, service: A.service, renewFee: A.renewFee, shipFee: A.shipFee, contactsPer100: A.contactsPer100, shipCapacity: A.shipCapacity, supportCapacity: A.supportCapacity, makerPacks: A.makerPacks, coverMonths: A.coverMonths, members: active(), joins: A.joins, renew: A.renew, cac: A.cac, peak: A.peak, fixed: A.fixed, cacRise: A.cacRise, renewLater: A.renewLater, kase: S.kase }; }
+  function perMember() { const A = S.A, b = planBox(), st = stockView(), n = C.sum(st.map((r) => r.monthly)), packs = (A.orders * b.n) / 12, packCost = n ? C.sum(st.map((r) => r.monthly * (r.s.cost || 0))) / n : 0; return { packs, packCost, stockCost: packs * packCost, postage: b.postage, net: b.net, members: active(), maxCover: A.maxCoverMonths, ...Object.fromEntries(["orders", "service", "renewFee", "shipFee", "contactsPer100", "shipCapacity", "supportCapacity", "makerPacks", "coverMonths", "joins", "renew", "cac", "peak", "fixed", "cacRise", "renewLater", "products", "minRun"].map((k) => [k, A[k]])) }; }
   const orderView = () => { const r = C.readOrders(S.orders); return { ...r, ...C.findExceptions(r.orders, S.limits, C.toDay(S.ref) ?? C.toDay(S.A.today)) }; };
   function themes(filter) {
     const f = filter || {}, rows = D.REVIEWS.filter((r) => (!f.product || r.product === f.product) && (!f.months || r.months <= f.months) && (!f.stars || r.stars === f.stars));
