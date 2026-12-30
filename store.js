@@ -11,19 +11,24 @@
   const seed = () => ({
     v: 4, A: { ...copy(D.ASSUME), today: today() }, products: copy(D.PRODUCTS), suppliers: copy(D.SUPPLIERS), quotes: copy(D.QUOTES), weights: Object.fromEntries(C.CRITERIA.map(([k, , w]) => [k, w])),
     stock: copy(D.STOCK), pos: { ...copy(D.POS), p1: { ...copy(D.POS.p1), eta: plusDays(24) }, p2: { ...copy(D.POS.p2), eta: plusDays(45) } }, orders: D.ORDERS, ref: "2026-12-29", limits: { pack: 1, hand: 1, transit: 5 }, issues: {}, projects: copy(D.PROJECTS), experiments: copy(D.EXPERIMENTS),
-    feedback: [], decisions: {}, plan: { lines: { powder: 2, race: 1 }, orders: 12 }, ab: { av: 5000, aj: 100, bv: 5000, bj: 135, revenue: 0 }, goal: 25000, life: {}, runs: [], hand: null, pilotAI: null, reactions: copy(C.REACTIONS), path: { joined: 1000, first: 640, second: 410, active: 300, renewed: null }, log: [] });
+    feedback: [], decisions: {}, plan: { lines: { powder: 2, race: 1 }, orders: 12 }, ab: { av: 5000, aj: 100, bv: 5000, bj: 135, revenue: 0 }, tactics: copy(root.Strategy.TACTICS), kpi: "members", goals: Object.fromEntries(Object.entries(root.Strategy.KPIS).map(([k, v]) => [k, v.goal])), months: 24, signals: [], life: {}, runs: [], hand: null, pilotAI: null, reactions: copy(C.REACTIONS), path: { joined: 1000, first: 640, second: 410, active: 300, renewed: null }, log: [] });
   const plain = (x) => x && typeof x === "object" && !Array.isArray(x);
   /** Accept saved or imported work, but only in the shape this tool expects. */
   function adopt(raw) {
     const s = seed();
     if (!plain(raw) || raw.v !== 4) return null;
-    Object.keys(s).forEach((k) => { if (raw[k] === undefined || typeof raw[k] !== typeof s[k] || Array.isArray(raw[k]) !== Array.isArray(s[k])) return; s[k] = plain(s[k]) && ["A", "weights", "limits", "plan", "ab", "reactions", "path"].includes(k) ? { ...s[k], ...raw[k] } : raw[k]; });
+    Object.keys(s).forEach((k) => { if (raw[k] === undefined || typeof raw[k] !== typeof s[k] || Array.isArray(raw[k]) !== Array.isArray(s[k])) return; s[k] = plain(s[k]) && ["A", "weights", "limits", "plan", "ab", "reactions", "path", "goals"].includes(k) ? { ...s[k], ...raw[k] } : raw[k]; });
     const fill = (set, blank) => Object.entries(set).forEach(([id, r]) => { if (!plain(r) || !/^[a-z0-9]+$/i.test(id)) delete set[id]; else set[id] = { ...blank(r), id }; });
     fill(s.products, (r) => { const b = { units: 1, yearly: 12, weight: 1, shelfMonths: 12, name: "Untitled", pack: "pack", unit: "unit", art: "bar", judge: {}, spec: "", needs: "", note: "", launch: "", ...D.blankProduct({}), ...r }; b.judge = { demand: 0.5, simple: 0.5, rules: 0.5, retention: 0.5, ...(plain(r.judge) ? r.judge : {}) }; b.docs = plain(r.docs) ? r.docs : {}; b.want = plain(r.want) ? r.want : {}; return b; });
     fill(s.quotes, (r) => D.blankQuote(r)); fill(s.projects, (r) => D.blankProject(r)); fill(s.experiments, (r) => D.blankExperiment(r)); ["suppliers", "stock", "pos"].forEach((k) => fill(s[k], (r) => r));
     /* Products outside the current focus are retired, and new starting products are added to older saved copies. */
     ["oil", "coffee", "wash"].forEach((k) => { delete s.products[k]; ["suppliers", "quotes"].forEach((t) => Object.values(s[t]).forEach((r) => r.product === k && delete s[t][r.id])); delete s.plan.lines[k]; delete s.decisions[k]; });
     Object.entries(D.PRODUCTS).forEach(([k, p]) => { if (!s.products[k]) s.products[k] = copy(p); else if (!s.products[k].cat) s.products[k].cat = p.cat; });
+    /* The old idea list is retired. Growth now starts from a goal and a set of tactics. */
+    s.experiments = {}; if (!root.Strategy.KPIS[s.kpi]) s.kpi = "members"; s.months = Math.max(6, Math.min(48, Number(s.months) || 24));
+    Object.entries(s.tactics).forEach(([k, t]) => { if (!plain(t) || !/^[a-z0-9]+$/i.test(k)) delete s.tactics[k]; else s.tactics[k] = { title: "Untitled", on: false, ...(root.Strategy.TACTICS[k] || {}), ...t }; });
+    Object.entries(root.Strategy.TACTICS).forEach(([k, t]) => { if (!s.tactics[k]) s.tactics[k] = copy(t); });
+    s.signals = s.signals.filter(plain).slice(0, 12);
     s.A.today = today();
     return s;
   }
@@ -79,10 +84,12 @@
   }
   /** The cash plan, with one set of members behind both the fees and the packs sold. */
   const cashView = () => C.jointPlan(planBox(), stockView().map((r) => ({ id: r.s.id, free: r.free, monthly: r.monthly, cost: r.s.cost, leadDays: r.s.leadDays })), list("pos"), active(), S.A, 12);
+  /** One member's yearly pattern, shared by Home, Operations, Growth, and Finance. */
+  function perMember() { const c = cashView(), b = planBox(), A = S.A; return { orders: c.orders, packs: c.perMember, stockCost: C.sum(stockView().map((r) => r.monthly * (r.s.cost || 0))) / active(), postage: b.postage, net: b.net, service: A.service, renewFee: A.renewFee, shipFee: A.shipFee, contactsPer100: A.contactsPer100, shipCapacity: A.shipCapacity, supportCapacity: A.supportCapacity, makerPacks: A.makerPacks, coverMonths: A.coverMonths, members: active(), joins: A.joins, renew: A.renew, cac: A.cac }; }
   const orderView = () => { const r = C.readOrders(S.orders); return { ...r, ...C.findExceptions(r.orders, S.limits, C.toDay(S.ref) ?? C.toDay(S.A.today)) }; };
   function themes(filter) {
     const f = filter || {}, rows = D.REVIEWS.filter((r) => (!f.product || r.product === f.product) && (!f.months || r.months <= f.months) && (!f.stars || r.stars === f.stars));
     return { n: rows.length, rows: Object.entries(D.THEMES).map(([k, t]) => { const h = rows.filter((r) => r.themes.includes(k)); return { k, label: t[0], note: t[1], n: h.length, also: h.filter((r) => r.themes.length > 1).length, stars: h.length ? C.sum(h.map((r) => r.stars)) / h.length : 0, products: [...new Set(h.map((r) => D.REVIEW_PRODUCTS[r.product]))] }; }).filter((x) => x.n).sort((a, b) => b.n - a.n) };
   }
-  root.Store = { get S() { return S; }, get saved() { return saved; }, load, save, reset, replace, note, newId, today, plusDays, list, suppliersOf, quotesOf, chosen, active, demand, share, landed, money, rank, approval, item, itemKeys, lines, planBox, overLimit, stockView, cashView, orderView, themes };
+  root.Store = { get S() { return S; }, get saved() { return saved; }, load, save, reset, replace, note, newId, today, plusDays, list, suppliersOf, quotesOf, chosen, active, demand, share, landed, money, rank, approval, item, itemKeys, lines, planBox, overLimit, stockView, cashView, perMember, orderView, themes };
 })(typeof self !== "undefined" ? self : globalThis);

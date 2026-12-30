@@ -1,31 +1,33 @@
 # Operating Lab
 
-A working operating tool for a membership club that sells at cost. An independent work sample for Aonic by Katie Robinson, built with Claude. Not affiliated with or endorsed by Aonic.
+A growth and operations dashboard for the leadership team of a membership club that sells at cost. An independent work sample for Aonic by Katie Robinson, built with Claude. Not affiliated with or endorsed by Aonic.
 
 **Open it:** https://k-12345-1.github.io/operating-lab/
 
 ## What it does
 
-Each page answers one question and ends with a link to the next.
+It answers one question: where should Aonic focus next? It does not manage orders, tickets, or approvals.
 
-One set of records feeds every page, so a change in one place shows up in the others.
+| Page | Question | What you can do |
+| --- | --- | --- |
+| Home | Where should Aonic focus next? | Rank eight opportunities by impact, cost, difficulty, or speed. Open one for the evidence, value, risks, and next steps. Read a one-page CEO briefing |
+| Market | Where should Aonic expand? | See what is changing in the market, then test any product against Aonic's pricing rule |
+| Operations | What stops Aonic from scaling? | See what breaks at 10,000, 100,000, and 1 million members, what an order really costs, and what slows members down |
+| Growth | What will it take to reach the goal? | Set a goal, such as 100,000 active members, and switch tactics on and off to see how close they get |
+| Finance | Does it make economic sense? | Shape a product's life cycle, find what makes a member pay off, and test the whole club |
+| Evidence | Can you trust these numbers? | See what has been tested and where the numbers come from |
 
-| Page | What you can do |
-| --- | --- |
-| Home | See what is off track, what needs a decision, and what work is in progress |
-| Sourcing | One widget. Check a product, test demand, find makers with the agent, compare quotes, and decide |
-| Operations | See stock day by day, late orders, supplier timing, open work, and customer themes |
-| Growth | One widget. Pick or add an idea, move the numbers, and see what it would take to prove it |
-| Finance | Shape a product's life from launch to retirement, find what makes a member pay off, and test the whole club |
-| Evidence | See what has been tested, where the numbers come from, and keep a copy of your records |
+One set of records feeds every page. Change postage in Operations, and the ranking on Home and the forecast in Finance move too.
 
 It covers supplements, protein, hydration, and general wellness products.
 
-An approved decision becomes a project with steps, an owner, a deadline, and a number to prove it worked. It closes only with a measured result or a written lesson.
+## How the ranking works
+
+The model works out impact in dollars a year at the goal size. Cost, difficulty, and speed are ratings I chose. Overall counts impact for 40% and each of the others for 20%. The page says who gains, because savings for members are not income for Aonic.
 
 ## The sourcing agent
 
-Find it in Sourcing, under Suppliers. It runs only when the page is open inside Claude. "Turn on AI" in the left bar opens that copy, and each person uses their own Claude account. `agent.js` holds the whole workflow.
+Find it in Market, under Suppliers. It runs only when the page is open inside Claude. "Turn on AI" in the left bar opens that copy, and each person uses their own Claude account. `agent.js` holds the whole workflow.
 
 1. Claude searches for makers and copies the words behind every number.
 2. Rules remove directories, duplicates, and any number its quote does not support.
@@ -59,7 +61,8 @@ So the rules are not good enough on their own, and no time saving is claimed. Th
 ## How decisions are held back
 
 - **Demand:** asking people is research, not demand. An order needs reservations worth a tenth of the first order, or a page test with enough sign-ups. A survey alone never passes.
-- **Launch package:** each product has one page with reasons to go ahead, reasons to wait, the most Aonic can pay, makers, a negotiation plan, and two cases.
+- **Product case:** each product has one page with reasons to go ahead, reasons to wait, the most Aonic can pay, makers, a negotiation plan, and two cases.
+- **Growth:** the goal is an example. Every tactic starts from a placeholder, and new members start leaving right away in the model.
 - **Finance:** each slider shows the point where a member breaks even. One group of members drives both fees and stock. Life cycle curves are placeholders until real sales replace them.
 
 ## Limits
@@ -83,11 +86,12 @@ Dates can be `2026-12-18` or `12/18/2026`. Leave out customer names and addresse
 | `pilot.js` | The time test and its answer key |
 | `recorded.js` | Saved real runs, unedited |
 | `ideas.js` | The product library, categories, and matching |
+| `strategy.js` | What breaks at each size, the path to a goal, and the ranking |
 | `store.js` | Shared records, saving, and values worked out from them |
-| `ui.js`, `app.js` | Helpers and the pages |
+| `ui.js`, `pages.js`, `app.js` | Helpers and the pages |
 
 ```
-node --test tests/core.test.js tests/ideas.test.js tests/agent.test.js
+node --test tests/core.test.js tests/ideas.test.js tests/agent.test.js tests/strategy.test.js
 python3 tests/browser_test.py
 ```
 
